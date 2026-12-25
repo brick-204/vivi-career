@@ -23,12 +23,23 @@
         <button class="action-btn" title="流量详情" @click.stop="$emit('usage')">
           <Icon icon="mdi:chart-bar" :width="16" />
         </button>
-        <button v-if="isActive" class="action-btn action-btn--deactivate" title="停用" @click="$emit('deactivate')">
-          <Icon icon="mdi:close-circle-outline" :width="16" />
-          <span>停用</span>
+        <button
+          v-if="isActive"
+          class="action-btn action-btn--service action-btn--deactivate"
+          aria-label="使用中，点击停用"
+          @click="$emit('deactivate')"
+        >
+          <span class="action-btn__state action-btn__state--current" aria-hidden="true">
+            <Icon icon="mdi:check-circle-outline" :width="16" />
+            使用中
+          </span>
+          <span class="action-btn__state action-btn__state--stop" aria-hidden="true">
+            <Icon icon="mdi:close-circle-outline" :width="16" />
+            停用
+          </span>
         </button>
-        <button v-else class="action-btn action-btn--activate" title="启用" @click="$emit('set-active')">
-          <Icon icon="mdi:check-circle-outline" :width="16" />
+        <button v-else class="action-btn action-btn--service action-btn--activate" title="启用" @click="$emit('set-active')">
+          <Icon icon="mdi:play-circle-outline" :width="16" />
           <span>启用</span>
         </button>
         <button class="action-btn" title="编辑" @click="$emit('edit')">
@@ -119,6 +130,7 @@ const maskApiKey = (key: string): string => {
 <style lang="scss" scoped>
 .ai-config-card {
   @include glass-card;
+  --ai-service-enable-color: #70b5ff;
   position: relative;
   padding: $spacing-md;
   border: 1px solid $border-glass;
@@ -141,6 +153,10 @@ const maskApiKey = (key: string): string => {
     border-color: $primary-color;
     box-shadow: 0 0 0 2px rgba($primary-color, 0.4);
   }
+}
+
+:global([data-theme='light'] .ai-config-card) {
+  --ai-service-enable-color: #{$primary-light};
 }
 
 .card__checkbox {
@@ -216,21 +232,45 @@ const maskApiKey = (key: string): string => {
     color: $text-primary;
   }
 
-  &--activate {
-    color: $success-color;
+  &--service {
+    min-inline-size: calc(36px + 3em);
+  }
 
-    &:hover {
-      background: rgba($success-color, 0.1);
-      color: $success-color;
+  &--activate {
+    color: var(--ai-service-enable-color);
+
+    &:is(:hover, :focus-visible) {
+      background: rgba($primary-color, 0.1);
+      color: var(--ai-service-enable-color);
     }
   }
 
   &--deactivate {
-    color: $error-color;
+    display: grid;
+    color: $success-color;
 
-    &:hover {
+    &:is(:hover, :focus-visible) {
       background: rgba($error-color, 0.18);
       color: $error-color;
+
+      .action-btn__state--current {
+        visibility: hidden;
+      }
+
+      .action-btn__state--stop {
+        visibility: visible;
+      }
+    }
+  }
+
+  &__state {
+    grid-area: 1 / 1;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+
+    &--stop {
+      visibility: hidden;
     }
   }
 
