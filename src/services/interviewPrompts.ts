@@ -9,6 +9,7 @@
  */
 
 import type { ChatMessage, ContentPart } from './aiService'
+import type { InterviewRoundQa } from '@/types/interview'
 
 // ========== a. 模拟面试 ==========
 
@@ -86,14 +87,16 @@ export const INTERVIEW_REVIEW_PROMPT = `你是一位面试辅导教练，根据�
 export interface InterviewReviewInput {
   position: string
   jd: string
-  questions: string
-  answers: string
+  qa: InterviewRoundQa[]
   /** JD 截图（压缩后 data URL，可选）。有图时 user 消息走多模态 ContentPart[] */
   jdImages?: string[]
 }
 
 export function buildInterviewReviewMessages(input: InterviewReviewInput): ChatMessage[] {
-  const user = `岗位：${input.position}\nJD：${input.jd}\n面试问题：\n${input.questions}\n我的回答：\n${input.answers}\n请复盘。`
+  const qa = input.qa.map(({ question, answer }, index) =>
+    `问题 ${index + 1}：\n${question.trim() || '未记录'}\n我的回答：\n${answer.trim() || '未记录'}`,
+  ).join('\n\n')
+  const user = `岗位：${input.position}\nJD：${input.jd}\n面试问答：\n${qa}\n请复盘。`
   return [
     { role: 'system', content: INTERVIEW_REVIEW_PROMPT },
     { role: 'user', content: withJdImages(user, input.jdImages, '请结合下方 JD 截图与文本理解岗位要求与面试问题') },

@@ -73,6 +73,7 @@ import { useResumeStore } from '@/stores/resumeStore'
 import { dialog } from '@/plugins/naive-ui'
 import { Icon } from '@iconify/vue'
 import type { Interview, InterviewStatus } from '@/types/interview'
+import { INTERVIEW_STATUS_LABEL } from '@/types/interview'
 
 interface AnyData {
   id: string
@@ -104,7 +105,7 @@ const matches = (i: Interview, kw: string): boolean => {
   const haystack = [
     i.company,
     i.position,
-    STATUS_LABEL[i.status],
+    INTERVIEW_STATUS_LABEL[i.status],
     resumeTitle,
     i.salary,
     `${i.rounds.length}轮`,
@@ -127,20 +128,10 @@ const paginatedData = computed(() => {
 })
 
 // 状态中文映射 + 徽章样式（与 InterviewCard 复用同名映射）
-const STATUS_LABEL: Record<InterviewStatus, string> = {
-  drafting: '草稿',
-  submitted: '已投递',
-  interviewing: '面试中',
-  offer: 'Offer',
-  rejected: '未通过',
-  closed: '已结束',
-}
 const STATUS_STYLE: Record<InterviewStatus, { bg: string; color: string }> = {
-  drafting: { bg: 'rgba(120, 120, 120, 0.15)', color: '#999' },
-  submitted: { bg: 'rgba(52, 152, 219, 0.15)', color: '#3498db' },
+  drafting: { bg: 'rgba(52, 152, 219, 0.15)', color: '#3498db' },
   interviewing: { bg: 'rgba(243, 156, 18, 0.15)', color: '#f39c12' },
   offer: { bg: 'rgba(39, 174, 96, 0.15)', color: '#27ae60' },
-  rejected: { bg: 'rgba(231, 76, 60, 0.15)', color: '#e74c3c' },
   closed: { bg: 'rgba(120, 120, 120, 0.15)', color: '#999' },
 }
 
@@ -218,7 +209,7 @@ const columns: DataTableColumns<Interview> = [
           background: s.bg,
           color: s.color,
         },
-      }, STATUS_LABEL[row.status])
+      }, INTERVIEW_STATUS_LABEL[row.status])
     },
   },
   {

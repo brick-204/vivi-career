@@ -1,8 +1,8 @@
 <template>
-  <div class="interview-detail" ref="rootRef">
+  <div class="interview-detail">
     <!-- 顶部 header：返回箭头 + 标题 + 操作按钮 -->
-    <div class="interview-detail__header" ref="headerRef">
-      <button class="interview-detail__back" :title="mode === 'edit' ? '取消编辑' : '返回'" @click="mode === 'edit' ? handleCancel() : $emit('back')">
+    <div class="interview-detail__header">
+      <button class="interview-detail__back" title="返回" @click="leaveSection(() => emit('back'))">
         <Icon icon="mdi:arrow-left" :width="22" />
       </button>
 
@@ -20,23 +20,10 @@
         <h2 class="interview-detail__company">面试记录</h2>
       </div>
 
-      <div v-if="interview && mode === 'view'" class="interview-detail__actions">
-        <button class="action-btn action-btn--primary" @click="$emit('edit')">
-          <Icon icon="mdi:pencil-outline" :width="16" />
-          编辑
-        </button>
+      <div v-if="interview?.company.trim()" class="interview-detail__actions">
         <button class="action-btn action-btn--secondary" @click="$emit('ai')">
           <Icon icon="mdi:robot-outline" :width="16" />
           AI 助手
-        </button>
-      </div>
-      <div v-if="interview && mode === 'edit'" class="interview-detail__actions">
-        <button class="action-btn action-btn--primary" @click="handleSave">
-          <Icon icon="mdi:check" :width="16" />
-          保存
-        </button>
-        <button class="action-btn action-btn--secondary" @click="handleCancel">
-          取消
         </button>
       </div>
     </div>
@@ -51,331 +38,351 @@
     </div>
 
     <template v-else>
-      <!-- 编辑态：就地全屏表单 -->
-      <InterviewEditForm
-        v-if="mode === 'edit'"
-        ref="editFormRef"
-        :interview="interview"
-        @saved="$emit('saved')"
-        @cancel="$emit('cancel')"
-      />
-
-      <!-- 只读态：四分区展示 -->
-      <template v-else>
-      <!-- 基本信息区（标签常驻，空值显示占位） -->
-      <section class="detail-section">
+      <section v-for="section in sections" :key="section.id" class="detail-section">
         <h3 class="detail-section__title">
-          <Icon icon="mdi:office-building-outline" :width="16" />
-          基本信息
-        </h3>
-        <div class="detail-section__grid">
-          <div class="detail-field">
-            <span class="detail-field__label">职位</span>
-            <span class="detail-field__value" :class="{ 'is-empty': !interview.position }">{{ interview.position || '未填写' }}</span>
-          </div>
-          <div class="detail-field">
-            <span class="detail-field__label">薪资</span>
-            <span class="detail-field__value" :class="{ 'is-empty': !interview.salary }">{{ interview.salary || '未填写' }}</span>
-          </div>
-          <div class="detail-field">
-            <span class="detail-field__label">工作地点</span>
-            <span class="detail-field__value" :class="{ 'is-empty': !interview.location }">
-              {{ interview.location || '未填写' }}
-              <span v-if="interview.locationPoiSelected" class="poi-tag" title="经 POI 搜索定位">
-                <Icon icon="mdi:check-circle" :width="12" />
-                已定位
-              </span>
-            </span>
-          </div>
-          <div class="detail-field">
-            <span class="detail-field__label">招聘渠道</span>
-            <span class="detail-field__value" :class="{ 'is-empty': !interview.channel }">{{ interview.channel || '未填写' }}</span>
-          </div>
-          <div class="detail-field">
-            <span class="detail-field__label">关联简历</span>
-            <span v-if="resumeTitle" class="detail-field__value detail-field__resume">
-              <span class="detail-field__resume-title">{{ resumeTitle }}</span>
-              <button
-                class="detail-field__resume-btn"
-                title="前往编辑该简历"
-                @click="goEditResume"
-              >
-                <Icon icon="mdi:pencil-outline" :width="14" />
-                前往编辑
+          {{ section.label }}
+          <span v-if="section.id === 'rounds' && interview.rounds.length > 0" class="detail-section__count">{{ interview.rounds.length }}</span>
+          <span class="detail-section__actions">
+            <button v-if="section.id === 'rounds'" type="button" class="detail-section__edit" title="添加轮次" aria-label="添加轮次" @click="editRound()">
+              <Icon icon="mdi:plus" :width="18" />
+            </button>
+            <template v-else-if="editingSection === section.id">
+              <button type="button" class="detail-section__edit detail-section__edit--save" title="保存" :aria-label="`保存${section.label}`" @click="saveSection">
+                <Icon icon="mdi:check" :width="18" />
               </button>
-            </span>
-            <span v-else-if="resumeId" class="detail-field__value is-empty">简历已删除</span>
-            <span v-else class="detail-field__value is-empty">未关联</span>
-          </div>
-        </div>
-      </section>
-
-      <!-- 福利待遇区（空也显示占位） -->
-      <section class="detail-section">
-        <h3 class="detail-section__title">
-          <Icon icon="mdi:gift-outline" :width="16" />
-          福利待遇
-        </h3>
-        <div class="detail-jd" :class="{ 'is-empty': !interview.benefits && !interview.benefitsImages?.length }">
-          <template v-if="interview.benefits">{{ interview.benefits }}</template>
-          <template v-else-if="!interview.benefitsImages?.length">未填写福利待遇</template>
-        </div>
-        <div v-if="interview.benefitsImages?.length" class="detail-jd-images">
-          <NImageGroup>
-            <NImage
-              v-for="(img, i) in interview.benefitsImages"
-              :key="i"
-              :src="img"
-              :width="80"
-              :height="80"
-              object-fit="cover"
-              class="detail-jd-images__thumb"
-              :preview-src="img"
-            />
-          </NImageGroup>
-        </div>
-      </section>
-
-      <!-- JD 区（空也显示占位） -->
-      <section class="detail-section">
-        <h3 class="detail-section__title">
-          <Icon icon="mdi:text-box-outline" :width="16" />
-          JD / 职位描述
-        </h3>
-        <div class="detail-jd" :class="{ 'is-empty': !interview.jd && !interview.jdImages?.length }">
-          <template v-if="interview.jd">{{ interview.jd }}</template>
-          <template v-else-if="!interview.jdImages?.length">未填写职位描述</template>
-        </div>
-        <div v-if="interview.jdImages?.length" class="detail-jd-images">
-          <NImageGroup>
-            <NImage
-              v-for="(img, i) in interview.jdImages"
-              :key="i"
-              :src="img"
-              :width="80"
-              :height="80"
-              object-fit="cover"
-              class="detail-jd-images__thumb"
-              :preview-src="img"
-            />
-          </NImageGroup>
-        </div>
-      </section>
-
-      <!-- 联系人区（空也显示占位） -->
-      <section class="detail-section">
-        <h3 class="detail-section__title">
-          <Icon icon="mdi:account-circle-outline" :width="16" />
-          联系方式
-        </h3>
-        <div class="detail-section__grid">
-          <div class="detail-field">
-            <span class="detail-field__label">联系人</span>
-            <span class="detail-field__value" :class="{ 'is-empty': !interview.contactName }">{{ interview.contactName || '未填写' }}</span>
-          </div>
-          <div class="detail-field">
-            <span class="detail-field__label">联系方式</span>
-            <span class="detail-field__value" :class="{ 'is-empty': !interview.contactInfo }">{{ interview.contactInfo || '未填写' }}</span>
-          </div>
-          <div class="detail-field">
-            <span class="detail-field__label">面试地点</span>
-            <span class="detail-field__value" :class="{ 'is-empty': !interview.interviewLocation }">
-              {{ interview.interviewLocation || '未填写' }}
-              <span v-if="interview.interviewLocationPoiSelected" class="poi-tag" title="经 POI 搜索定位">
-                <Icon icon="mdi:check-circle" :width="12" />
-                已定位
-              </span>
-            </span>
-          </div>
-        </div>
-      </section>
-
-      <!-- 轮次时间线 -->
-      <section class="detail-section">
-        <h3 class="detail-section__title">
-          <Icon icon="mdi:format-list-numbered" :width="16" />
-          面试轮次
-          <span v-if="interview.rounds.length > 0" class="detail-section__count">{{ interview.rounds.length }}</span>
+              <button type="button" class="detail-section__edit detail-section__edit--cancel" title="取消" :aria-label="`取消编辑${section.label}`" @click="cancelSection">
+                <Icon icon="mdi:close" :width="18" />
+              </button>
+            </template>
+            <button v-else type="button" class="detail-section__edit" title="编辑" :aria-label="`编辑${section.label}`" @click="openSection(section.id)">
+              <Icon icon="mdi:pencil-outline" :width="16" />
+            </button>
+          </span>
         </h3>
 
-        <div v-if="interview.rounds.length === 0" class="detail-empty">尚未安排面试轮次</div>
-
-        <div v-else class="timeline">
-          <div v-for="(r, i) in interview.rounds" :key="r.id" class="timeline__item">
-            <div class="timeline__node">
-              <span class="timeline__node-dot" :class="`timeline__node-dot--${r.status}`"></span>
-              <span v-if="i < interview.rounds.length - 1" class="timeline__node-line"></span>
+        <InterviewEditForm
+          v-if="section.id !== 'rounds' && editingSection === section.id"
+          :key="section.id"
+          ref="editFormRefs"
+          :interview="interview"
+          :section="section.id"
+          @saved="editingSection = null"
+          @cancel="cancelSection"
+        />
+        <template v-else-if="section.id === 'basic'">
+          <div class="detail-section__grid">
+            <div class="detail-field">
+              <span class="detail-field__label">职位</span>
+              <span class="detail-field__value" :class="{ 'is-empty': !interview.position }">{{ interview.position || '未填写' }}</span>
             </div>
-
-            <div class="timeline__card">
-              <div class="timeline__card-head">
-                <span class="timeline__round-type">第 {{ i + 1 }} 轮 · {{ r.roundType }}</span>
-                <span class="timeline__round-status" :class="`timeline__round-status--${r.status}`">
-                  {{ roundStatusLabel(r.status) }}
+            <div class="detail-field">
+              <span class="detail-field__label">薪资</span>
+              <span class="detail-field__value" :class="{ 'is-empty': !interview.salary }">{{ interview.salary || '未填写' }}</span>
+            </div>
+            <div class="detail-field">
+              <span class="detail-field__label">工作地点</span>
+              <span class="detail-field__value" :class="{ 'is-empty': !interview.location }">
+                {{ interview.location || '未填写' }}
+                <span v-if="interview.locationPoiSelected" class="poi-tag" title="经 POI 搜索定位">
+                  <Icon icon="mdi:check-circle" :width="12" />
+                  已定位
                 </span>
-              </div>
-
-              <div class="timeline__card-grid">
-                <div class="detail-field">
-                  <span class="detail-field__label">面试时间</span>
-                  <span class="detail-field__value" :class="{ 'is-empty': !r.scheduledAt }">{{ r.scheduledAt ? formatDateTime(r.scheduledAt) : '未安排' }}</span>
-                </div>
-                <div class="detail-field">
-                  <span class="detail-field__label">形式</span>
-                  <span class="detail-field__value" :class="{ 'is-empty': !r.format }">{{ r.format ? formatLabel(r.format) : '未选择' }}</span>
-                </div>
-                <div class="detail-field">
-                  <span class="detail-field__label">面试官</span>
-                  <span class="detail-field__value" :class="{ 'is-empty': !r.interviewer }">{{ r.interviewer || '未填写' }}</span>
-                </div>
-                <div class="detail-field">
-                  <span class="detail-field__label">面试链接</span>
-                  <a
-                    v-if="r.meetingLink && extractMeetingUrl(r.meetingLink)"
-                    :href="extractMeetingUrl(r.meetingLink)"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="detail-field__link"
-                  >
-                    <Icon icon="mdi:link-variant" :width="14" />
-                    <span class="detail-field__link-text">{{ r.meetingLink }}</span>
-                    <Icon icon="mdi:open-in-new" :width="12" />
-                  </a>
-                  <span v-else-if="r.meetingLink" class="detail-field__value">{{ r.meetingLink }}</span>
-                  <span v-else class="detail-field__value is-empty">未填写</span>
-                </div>
-              </div>
-
-              <div class="timeline__text-block">
-                <span class="timeline__text-label">面试问题</span>
-                <p class="timeline__text-content" :class="{ 'is-empty': !r.questions }">{{ r.questions || '未记录' }}</p>
-              </div>
-              <div class="timeline__text-block">
-                <span class="timeline__text-label">回答记录</span>
-                <p class="timeline__text-content" :class="{ 'is-empty': !r.answers }">{{ r.answers || '未记录' }}</p>
-              </div>
-              <div class="timeline__text-block">
-                <span class="timeline__text-label">备注</span>
-                <p class="timeline__text-content" :class="{ 'is-empty': !r.notes }">{{ r.notes || '无' }}</p>
-              </div>
+              </span>
+            </div>
+            <div class="detail-field">
+              <span class="detail-field__label">招聘渠道</span>
+              <span class="detail-field__value" :class="{ 'is-empty': !interview.channel }">{{ interview.channel || '未填写' }}</span>
+            </div>
+            <div class="detail-field">
+              <span class="detail-field__label">关联简历</span>
+              <span v-if="resumeTitle" class="detail-field__value detail-field__resume">
+                <span class="detail-field__resume-title">{{ resumeTitle }}</span>
+                <button
+                  class="detail-field__resume-btn"
+                  title="前往编辑该简历"
+                  @click="goEditResume"
+                >
+                  <Icon icon="mdi:pencil-outline" :width="14" />
+                  前往编辑
+                </button>
+              </span>
+              <span v-else-if="resumeId" class="detail-field__value is-empty">简历已删除</span>
+              <span v-else class="detail-field__value is-empty">未关联</span>
+            </div>
+            <div class="detail-field">
+              <span class="detail-field__label">联系人</span>
+              <span class="detail-field__value" :class="{ 'is-empty': !interview.contactName }">{{ interview.contactName || '未填写' }}</span>
+            </div>
+            <div class="detail-field">
+              <span class="detail-field__label">联系方式</span>
+              <span class="detail-field__value" :class="{ 'is-empty': !interview.contactInfo }">{{ interview.contactInfo || '未填写' }}</span>
+            </div>
+            <div class="detail-field">
+              <span class="detail-field__label">面试地点</span>
+              <span class="detail-field__value" :class="{ 'is-empty': !interview.interviewLocation }">
+                {{ interview.interviewLocation || '未填写' }}
+                <span v-if="interview.interviewLocationPoiSelected" class="poi-tag" title="经 POI 搜索定位">
+                  <Icon icon="mdi:check-circle" :width="12" />
+                  已定位
+                </span>
+              </span>
             </div>
           </div>
-        </div>
+        </template>
+        <template v-else-if="section.id === 'position'">
+          <section v-for="field in positionFields" :key="field.text" class="detail-position__section">
+            <h4 class="detail-position__title">{{ field.label }}</h4>
+            <div v-if="interview[field.text]" class="detail-jd">{{ interview[field.text] }}</div>
+            <div v-else-if="!interview[field.images]?.length" class="detail-jd is-empty">未填写{{ field.label }}</div>
+            <div v-if="interview[field.images]?.length" class="detail-jd-images">
+              <NImageGroup>
+                <NImage
+                  v-for="(img, i) in interview[field.images]"
+                  :key="i"
+                  :src="img"
+                  :width="80"
+                  :height="80"
+                  object-fit="cover"
+                  class="detail-jd-images__thumb"
+                  :preview-src="img"
+                />
+              </NImageGroup>
+            </div>
+          </section>
+        </template>
+        <template v-else>
+          <div v-if="interview.rounds.length === 0" class="detail-empty">尚未安排面试轮次</div>
+
+          <div v-else class="round-board">
+            <div v-for="column in roundColumns" :key="column.status" class="round-board__column">
+              <h4 class="round-board__column-title">
+                {{ roundStatusLabel(column.status) }}
+                <span class="detail-section__count">{{ column.rounds.length }}</span>
+              </h4>
+              <draggable
+                :model-value="column.rounds"
+                item-key="id"
+                group="interview-round-board"
+                :sort="false"
+                :animation="150"
+                filter=".round-board__actions"
+                :prevent-on-filter="false"
+                ghost-class="round-board__card--ghost"
+                class="round-board__cards"
+                @change="onRoundColumnChange(column.status, $event)"
+              >
+                <template #item="{ element: r }">
+                  <article class="round-board__card">
+                    <button type="button" class="round-board__card-open" @click="activeRoundId = r.id">
+                      <span class="round-board__card-head">
+                        <span class="round-board__round-type">第 {{ r.number }} 轮{{ r.roundType ? ` · ${r.roundType}` : '' }}</span>
+                        <span class="round-board__round-status" :class="`round-board__round-status--${r.status}`">
+                          {{ roundStatusLabel(r.status) }}
+                        </span>
+                      </span>
+                      <span class="round-board__summary">
+                        <Icon icon="mdi:calendar-clock-outline" :width="14" />
+                        <span>{{ r.scheduledAt ? formatDateTime(r.scheduledAt) : '未安排时间' }}</span>
+                        <span v-if="r.format">· {{ formatLabel(r.format) }}</span>
+                      </span>
+                    </button>
+                    <div class="round-board__actions">
+                      <button type="button" class="round-board__action round-board__action--copy" title="复制此轮" aria-label="复制此轮" @click="duplicateRound(r.id)">
+                        <Icon icon="mdi:content-copy" :width="16" />
+                      </button>
+                      <button type="button" class="round-board__action round-board__action--delete" title="删除此轮" aria-label="删除此轮" @click="deleteRound(r.id)">
+                        <Icon icon="mdi:trash-can-outline" :width="16" />
+                      </button>
+                    </div>
+                  </article>
+                </template>
+              </draggable>
+            </div>
+          </div>
+        </template>
       </section>
-      </template>
+      <NDrawer
+        :show="!!roundDraft || !!activeRound"
+        width="min(640px, 100vw)"
+        placement="right"
+        @update:show="onRoundDrawerShow"
+      >
+        <NDrawerContent closable :native-scrollbar="false">
+          <template #header>
+            <div class="round-detail__header">
+              <span>{{ activeRound ? `第 ${activeRoundIndex + 1} 轮 · ${activeRound.roundType || '未命名轮次'}` : '添加面试轮次' }}</span>
+              <span
+                v-if="activeRound"
+                class="round-board__round-status round-detail__status"
+                :class="`round-board__round-status--${activeRound.status}`"
+              >
+                {{ roundStatusLabel(activeRound.status) }}
+              </span>
+              <span v-if="roundDraft && !activeRoundId" class="round-detail__actions">
+                <button type="button" class="detail-section__edit detail-section__edit--save" title="保存" aria-label="保存轮次" @click="saveRound">
+                  <Icon icon="mdi:check" :width="18" />
+                </button>
+                <button type="button" class="detail-section__edit detail-section__edit--cancel" title="取消" aria-label="取消编辑轮次" @click="cancelRoundEdit">
+                  <Icon icon="mdi:close" :width="18" />
+                </button>
+              </span>
+            </div>
+          </template>
+
+          <div v-if="activeRound || roundDraft" class="round-detail__sections">
+            <section v-for="section in roundSections" :key="section.id" class="detail-section round-detail__section">
+              <h3 class="detail-section__title">
+                {{ section.label }}
+                <span v-if="activeRound" class="detail-section__actions">
+                  <template v-if="editingRoundSection === section.id">
+                    <button type="button" class="detail-section__edit detail-section__edit--save" title="保存" :aria-label="`保存${section.label}`" @click="saveRound">
+                      <Icon icon="mdi:check" :width="18" />
+                    </button>
+                    <button type="button" class="detail-section__edit detail-section__edit--cancel" title="取消" :aria-label="`取消编辑${section.label}`" @click="cancelRoundEdit">
+                      <Icon icon="mdi:close" :width="18" />
+                    </button>
+                  </template>
+                  <button v-else type="button" class="detail-section__edit" title="编辑" :aria-label="`编辑${section.label}`" @click="openRoundSection(section.id)">
+                    <Icon icon="mdi:pencil-outline" :width="16" />
+                  </button>
+                </span>
+              </h3>
+              <div v-if="roundDraft && (!activeRoundId || editingRoundSection === section.id)" class="round-detail__fields">
+                <InterviewRoundEditor
+                  v-model:round-number="roundNumber"
+                  :section="section.id"
+                  :round="roundDraft"
+                  :max-round-number="maxRoundNumber"
+                  @update:round="roundDraft = $event"
+                />
+              </div>
+              <div v-else-if="activeRound && section.id === 'basic'" class="round-detail__fields">
+                <div class="round-detail__card-grid">
+                  <div class="detail-field">
+                    <span class="detail-field__label">面试时间</span>
+                    <span class="detail-field__value" :class="{ 'is-empty': !activeRound.scheduledAt }">{{ activeRound.scheduledAt ? formatDateTime(activeRound.scheduledAt) : '未安排' }}</span>
+                  </div>
+                  <div class="detail-field">
+                    <span class="detail-field__label">形式</span>
+                    <span class="detail-field__value" :class="{ 'is-empty': !activeRound.format }">{{ activeRound.format ? formatLabel(activeRound.format) : '未选择' }}</span>
+                  </div>
+                  <div class="detail-field">
+                    <span class="detail-field__label">面试官</span>
+                    <span class="detail-field__value" :class="{ 'is-empty': !activeRound.interviewer }">{{ activeRound.interviewer || '未填写' }}</span>
+                  </div>
+                  <div class="detail-field">
+                    <span class="detail-field__label">面试链接</span>
+                    <a
+                      v-if="activeRound.meetingLink && extractMeetingUrl(activeRound.meetingLink)"
+                      :href="extractMeetingUrl(activeRound.meetingLink)"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="detail-field__link"
+                    >
+                      <Icon icon="mdi:link-variant" :width="14" />
+                      <span class="detail-field__link-text">{{ activeRound.meetingLink }}</span>
+                      <Icon icon="mdi:open-in-new" :width="12" />
+                    </a>
+                    <span v-else-if="activeRound.meetingLink" class="detail-field__value">{{ activeRound.meetingLink }}</span>
+                    <span v-else class="detail-field__value is-empty">未填写</span>
+                  </div>
+                </div>
+              </div>
+              <div v-else-if="activeRound && section.id === 'qa'" class="round-detail__fields round-detail__qa-list">
+                <p v-if="!activeRoundQa.length" class="round-detail__text-content is-empty">暂无问答</p>
+                <div v-for="(item, index) in activeRoundQa" :key="item.id" class="round-detail__qa">
+                  <div class="round-detail__text-block">
+                    <span class="round-detail__text-label">问题-{{ index + 1 }}</span>
+                    <p class="round-detail__text-content" :class="{ 'is-empty': !item.question }">{{ item.question || '未记录' }}</p>
+                  </div>
+                  <div class="round-detail__text-block">
+                    <span class="round-detail__text-label">回答-{{ index + 1 }}</span>
+                    <p class="round-detail__text-content" :class="{ 'is-empty': !item.answer }">{{ item.answer || '未记录' }}</p>
+                  </div>
+                </div>
+              </div>
+              <p v-else-if="activeRound" class="round-detail__text-content" :class="{ 'is-empty': !activeRound.notes }">
+                {{ activeRound.notes || '无' }}
+              </p>
+            </section>
+          </div>
+        </NDrawerContent>
+      </NDrawer>
     </template>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, ref, onMounted, onUnmounted, watch, nextTick } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import type { Interview, InterviewStatus, RoundStatus, InterviewFormat } from '@/types/interview'
+import type { Interview, InterviewStatus, RoundStatus, InterviewFormat, InterviewEditSection, InterviewRound, InterviewRoundSection } from '@/types/interview'
+import { createEmptyRound, getRoundQa, INTERVIEW_STATUS_LABEL } from '@/types/interview'
+import draggable from 'vuedraggable'
+import { useInterviewStore } from '@/stores/interviewStore'
 import { useResumeStore } from '@/stores/resumeStore'
-import { dialog } from '@/plugins/naive-ui'
+import { dialog, message } from '@/plugins/naive-ui'
 import { extractMeetingUrl } from '@/utils/url'
 import { Icon } from '@iconify/vue'
-import { NImage, NImageGroup } from 'naive-ui'
+import { NDrawer, NDrawerContent, NImage, NImageGroup } from 'naive-ui'
 import InterviewEditForm from './InterviewEditForm.vue'
+import InterviewRoundEditor from './InterviewRoundEditor.vue'
 
-const props = withDefaults(defineProps<{
+const props = defineProps<{
   interview: Interview | null
-  mode?: 'view' | 'edit'
-}>(), { mode: 'view' })
-
-const emit = defineEmits<{
-  back: []
-  edit: []
-  ai: []
-  saved: []
-  cancel: []
+  startEditing?: boolean
 }>()
 
-// 编辑表单引用（edit 态由 header 保存按钮触发 save）
-const editFormRef = ref<InstanceType<typeof InterviewEditForm> | null>(null)
+const emit = defineEmits<{ back: []; ai: [] }>()
 
-// ponytail: 测量 header 实际高度写入 CSS 变量，供编辑态轮次标题 sticky 偏移使用（header 可能 wrap，高度不固定）
-const rootRef = ref<HTMLElement | null>(null)
-const headerRef = ref<HTMLElement | null>(null)
-let resizeObserver: ResizeObserver | null = null
+const sections: { id: InterviewEditSection | 'rounds'; label: string }[] = [
+  { id: 'basic', label: '基本信息' },
+  { id: 'position', label: '岗位详情' },
+  { id: 'rounds', label: '面试轮次' },
+]
+const positionFields = [
+  { label: '职位描述', text: 'jd', images: 'jdImages' },
+  { label: '福利待遇', text: 'benefits', images: 'benefitsImages' },
+] as const
+const editingSection = ref<InterviewEditSection | null>(props.startEditing ? 'basic' : null)
+const editFormRefs = ref<InstanceType<typeof InterviewEditForm>[]>([])
 
-const syncHeaderHeight = () => {
-  const h = headerRef.value?.offsetHeight ?? 0
-  if (rootRef.value) rootRef.value.style.setProperty('--detail-header-h', `${h}px`)
+function saveSection() {
+  return editFormRefs.value[0]?.save()
 }
 
-onMounted(() => {
-  syncHeaderHeight()
-  if (headerRef.value) {
-    resizeObserver = new ResizeObserver(syncHeaderHeight)
-    resizeObserver.observe(headerRef.value)
-  }
-})
-onUnmounted(() => { resizeObserver?.disconnect() })
-// mode/interview 变化后 header 内容可能变（如空态），下一帧重测
-watch([() => props.mode, () => props.interview], () => nextTick(syncHeaderHeight))
-
-function handleSave() {
-  // 校验未过（公司名空）时 editForm 内部已提示，不退出编辑态
-  if (editFormRef.value?.save()) {
-    emit('saved')
-  }
+function cancelSection() {
+  editingSection.value = null
+  if (props.startEditing && !props.interview?.company.trim()) emit('back')
 }
 
-/**
- * 取消编辑 / 返回退出：
- * - 新建未填（公司名为空）：直接 emit cancel，由 Panel 物理删除空记录
- * - 已有记录且有未保存改动：弹「保存/不保存/取消」三选确认
- * - 无改动：直接 emit cancel
- */
-function handleCancel() {
-  const iv = props.interview
-  // 新建未填的空记录直接退出（Panel 会 purge）
-  if (iv && !iv.company.trim()) {
-    emit('cancel')
+function leaveSection(next: () => void) {
+  if (!editFormRefs.value[0]?.isDirty()) {
+    next()
     return
   }
-  // 有未保存改动 → 弹确认
-  if (editFormRef.value?.isDirty()) {
-    dialog.warning({
-      title: '是否保存修改？',
-      content: '当前面试记录有未保存的改动，退出将丢失。是否先保存？',
-      positiveText: '保存',
-      negativeText: '不保存',
-      actionStyle: 'flex-direction: row-reverse; justify-content: center; gap: 12px !important;',
-      onPositiveClick: () => {
-        // 保存成功才退出；校验不过（公司名空）留在编辑态
-        if (editFormRef.value?.save()) {
-          emit('saved')
-          emit('cancel')
-        }
-      },
-      onNegativeClick: () => {
-        emit('cancel')
-      },
-    })
-    return
-  }
-  // 无改动直接退出
-  emit('cancel')
+  dialog.warning({
+    title: '是否保存修改？',
+    content: '当前区块有未保存的改动。',
+    positiveText: '保存',
+    negativeText: '不保存',
+    actionStyle: 'flex-direction: row-reverse; justify-content: center; gap: 12px !important;',
+    onPositiveClick: () => {
+      if (!saveSection()) return false
+      next()
+    },
+    onNegativeClick: next,
+  })
+}
+
+function openSection(section: InterviewEditSection) {
+  leaveSection(() => { editingSection.value = section })
 }
 
 // ponytail: 复用 InterviewCard 的中文映射，保持详情与卡片视觉一致
-const STATUS_LABEL: Record<InterviewStatus, string> = {
-  drafting: '草稿',
-  submitted: '已投递',
-  interviewing: '面试中',
-  offer: 'Offer',
-  rejected: '未通过',
-  closed: '已结束',
-}
-
 const STATUS_STYLE: Record<InterviewStatus, { bg: string; color: string }> = {
-  drafting: { bg: 'rgba(120, 120, 120, 0.15)', color: '#999' },
-  submitted: { bg: 'rgba(52, 152, 219, 0.15)', color: '#3498db' },
+  drafting: { bg: 'rgba(52, 152, 219, 0.15)', color: '#3498db' },
   interviewing: { bg: 'rgba(243, 156, 18, 0.15)', color: '#f39c12' },
   offer: { bg: 'rgba(39, 174, 96, 0.15)', color: '#27ae60' },
-  rejected: { bg: 'rgba(231, 76, 60, 0.15)', color: '#e74c3c' },
   closed: { bg: 'rgba(120, 120, 120, 0.15)', color: '#999' },
 }
 
@@ -392,10 +399,153 @@ const FORMAT_LABEL: Record<InterviewFormat, string> = {
   phone: '电话',
 }
 
-const statusLabel = computed(() => (props.interview ? STATUS_LABEL[props.interview.status] : ''))
+const statusLabel = computed(() => (props.interview ? INTERVIEW_STATUS_LABEL[props.interview.status] : ''))
 const statusStyle = computed(() =>
   props.interview ? STATUS_STYLE[props.interview.status] : { bg: '', color: '' },
 )
+
+const interviewStore = useInterviewStore()
+const roundStatuses: RoundStatus[] = ['pending', 'done', 'passed', 'failed']
+const roundColumns = computed(() => {
+  const rounds = (props.interview?.rounds ?? []).map((round, index) => ({ ...round, number: index + 1 }))
+  return roundStatuses.map(status => ({ status, rounds: rounds.filter(round => round.status === status) }))
+})
+
+function onRoundColumnChange(status: RoundStatus, change: { added?: { element: { id: string } } }) {
+  const interview = props.interview
+  if (!interview || !change.added) return
+  const { id } = change.added.element
+  const round = interview.rounds.find(item => item.id === id)
+  if (round && round.status !== status) {
+    interviewStore.updateRound(interview.id, { ...round, status })
+  }
+}
+
+const activeRoundId = ref<string | null>(null)
+const roundDraft = ref<InterviewRound | null>(null)
+const editingRoundSection = ref<InterviewRoundSection | null>(null)
+const roundSections = [
+  { id: 'basic', label: '基本信息' },
+  { id: 'qa', label: '问答记录' },
+  { id: 'notes', label: '备注' },
+] as const
+const roundSectionFields = {
+  basic: ['roundType', 'status', 'scheduledAt', 'format', 'interviewer', 'meetingLink'],
+  qa: ['qa'],
+  notes: ['notes'],
+} as const satisfies Record<InterviewRoundSection, readonly (keyof InterviewRound)[]>
+const roundNumber = ref<number | null>(1)
+const activeRoundIndex = computed(() => props.interview?.rounds.findIndex(round => round.id === activeRoundId.value) ?? -1)
+const activeRound = computed(() => props.interview?.rounds[activeRoundIndex.value])
+const activeRoundQa = computed(() => activeRound.value ? getRoundQa(activeRound.value) : [])
+const maxRoundNumber = computed(() => (props.interview?.rounds.length ?? 0) + (activeRound.value ? 0 : 1))
+
+function editRound() {
+  activeRoundId.value = null
+  editingRoundSection.value = null
+  roundDraft.value = createEmptyRound()
+  roundNumber.value = maxRoundNumber.value
+}
+
+function cancelRoundEdit() {
+  roundDraft.value = null
+  editingRoundSection.value = null
+}
+
+function confirmRoundDiscard(next: () => void) {
+  const draft = roundDraft.value
+  const round = activeRound.value
+  const section = editingRoundSection.value
+  if (!draft || (
+    round && section &&
+    roundSectionFields[section].every(key => round[key] === draft[key]) &&
+    (section !== 'basic' || roundNumber.value === activeRoundIndex.value + 1)
+  )) {
+    next()
+    return
+  }
+  dialog.warning({
+    title: '放弃编辑轮次？',
+    content: '这次编辑的内容还未保存。',
+    positiveText: '放弃编辑',
+    negativeText: '继续编辑',
+    onPositiveClick: next,
+  })
+}
+
+function openRoundSection(section: InterviewRoundSection) {
+  confirmRoundDiscard(() => {
+    if (!activeRound.value) return
+    editingRoundSection.value = section
+    roundDraft.value = { ...activeRound.value }
+    roundNumber.value = activeRoundIndex.value + 1
+  })
+}
+
+function onRoundDrawerShow(show: boolean) {
+  if (show) return
+  confirmRoundDiscard(() => {
+    cancelRoundEdit()
+    activeRoundId.value = null
+  })
+}
+
+function saveRound() {
+  const draft = roundDraft.value
+  const latest = interviewStore.interviews.find(item => item.id === props.interview?.id)
+  if (!draft || !latest) return
+  const section = editingRoundSection.value
+  const index = latest.rounds.findIndex(round => round.id === draft.id)
+  const current = latest.rounds[index]
+  if (section && !current) return
+  const number = section && section !== 'basic' ? index + 1 : roundNumber.value
+  const max = latest.rounds.length + (current ? 0 : 1)
+  if (number === null || !Number.isInteger(number) || number < 1 || number > max) {
+    message.warning(`请输入 1 到 ${max} 之间的整数轮次`)
+    return
+  }
+
+  const saved = section
+    ? { ...current, ...Object.fromEntries(roundSectionFields[section].map(key => [key, draft[key]])) }
+    : { ...draft }
+  if (section === 'qa' || (!section && saved.qa)) {
+    saved.qa = getRoundQa(draft).filter(item => item.question || item.answer)
+    delete saved.questions
+    delete saved.answers
+  }
+  const rounds = latest.rounds.filter(round => round.id !== draft.id)
+  rounds.splice(number - 1, 0, { ...saved, updatedAt: new Date().toISOString() })
+  interviewStore.updateInterview({ ...latest, rounds })
+  activeRoundId.value = draft.id
+  cancelRoundEdit()
+}
+
+function duplicateRound(roundId: string) {
+  const rounds = props.interview?.rounds ?? []
+  const index = rounds.findIndex(round => round.id === roundId)
+  const round = rounds[index]
+  if (!round) return
+  const { id, createdAt, updatedAt } = createEmptyRound()
+  activeRoundId.value = null
+  editingRoundSection.value = null
+  roundDraft.value = { ...round, id, createdAt, updatedAt }
+  roundNumber.value = index + 2
+}
+
+function deleteRound(roundId: string) {
+  const interview = props.interview
+  const round = interview?.rounds.find(item => item.id === roundId)
+  if (!interview || !round) return
+  dialog.warning({
+    title: '删除面试轮次',
+    content: `确定删除「${round.roundType || '未命名轮次'}」吗？`,
+    positiveText: '删除',
+    negativeText: '取消',
+    onPositiveClick: () => {
+      interviewStore.removeRound(interview.id, round.id)
+    },
+  })
+}
 
 const roundStatusLabel = (s: RoundStatus) => ROUND_STATUS_LABEL[s]
 const formatLabel = (f: InterviewFormat) => FORMAT_LABEL[f]
@@ -441,6 +591,8 @@ const formatDateTime = (iso: string): string => {
 </script>
 
 <style lang="scss" scoped>
+$detail-body-color: color-mix(in srgb, #{$text-primary} 60%, #{$text-secondary});
+
 .interview-detail {
   &__header {
     display: flex;
@@ -540,6 +692,39 @@ const formatDateTime = (iso: string): string => {
     margin-bottom: 0;
   }
 
+  &__actions {
+    display: flex;
+    gap: $spacing-xs;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+
+  &__edit {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid $border-glass;
+    border-radius: $radius-md;
+    color: $primary-color;
+    background: transparent;
+    cursor: pointer;
+
+    &:hover {
+      background: $bg-glass-hover;
+    }
+
+    &--save {
+      color: $success-color;
+    }
+
+    &--cancel {
+      color: $error-color;
+    }
+  }
+
   &__title {
     display: flex;
     align-items: center;
@@ -585,7 +770,7 @@ const formatDateTime = (iso: string): string => {
   &__value {
     font-size: $font-size-md;
     font-weight: 600;
-    color: $text-primary;
+    color: $detail-body-color;
     word-break: break-word;
     line-height: 1.5;
 
@@ -676,10 +861,23 @@ const formatDateTime = (iso: string): string => {
   }
 }
 
+.detail-position__section + .detail-position__section {
+  margin-top: $spacing-lg;
+  padding-top: $spacing-lg;
+  border-top: 1px solid var(--border-bold);
+}
+
+.detail-position__title {
+  margin: 0 0 $spacing-sm;
+  font-size: $font-size-md;
+  font-weight: 700;
+  color: $text-primary;
+}
+
 .detail-jd {
   font-size: $font-size-md;
-  font-weight: 600;
-  color: $text-primary;
+  font-weight: 500;
+  color: $detail-body-color;
   line-height: 1.7;
   white-space: pre-wrap;
   word-break: break-word;
@@ -714,64 +912,169 @@ const formatDateTime = (iso: string): string => {
   padding: $spacing-lg 0;
 }
 
-// 轮次时间线
-.timeline {
-  display: flex;
-  flex-direction: column;
-}
-
-.timeline__item {
-  display: flex;
+.round-board {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(200px, 1fr));
+  grid-template-rows: minmax(0, 1fr);
   gap: $spacing-md;
+  min-height: 36rem;
+  max-height: 38rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  @include scrollbar;
 }
 
-.timeline__node {
-  position: relative;
+.round-board__column {
   display: flex;
   flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid $border-glass;
+  border-radius: $radius-lg;
+  background: var(--bg-secondary);
+}
+
+.round-board__column-title {
+  display: flex;
   align-items: center;
   flex-shrink: 0;
-  width: 14px;
+  gap: $spacing-sm;
+  padding: $spacing-md $spacing-md 0;
+  margin: 0;
+  font-size: $font-size-md;
 }
 
-.timeline__node-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: $radius-full;
-  margin-top: 4px;
-  background: $text-light;
-  flex-shrink: 0;
-  z-index: 1;
-
-  &--pending { background: #999; }
-  &--done { background: #3498db; }
-  &--passed { background: #27ae60; }
-  &--failed { background: #e74c3c; }
-}
-
-.timeline__node-line {
+.round-board__cards {
   flex: 1;
-  width: 2px;
-  background: $border-glass;
-  margin-top: 2px;
-  min-height: 16px;
-}
-
-.timeline__card {
-  // ponytail: 外层 section 已是卡片，轮次卡用次级背景内嵌，避免卡片套卡片
-  flex: 1;
-  min-width: 0;
-  border: 1px solid var(--border-color);
-  border-radius: $radius-md;
-  padding: $spacing-lg $spacing-xl;
-  background: var(--bg-secondary);
-  margin-bottom: $spacing-md;
+  min-height: 120px;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
+  gap: $spacing-sm;
+  padding: $spacing-sm;
+  @include scrollbar;
+}
+
+.round-board__card {
+  --round-action-size: 30px;
+  position: relative;
+  flex-shrink: 0;
+  min-width: 0;
+  border: 1px solid var(--border-color);
+  border-radius: $radius-lg;
+  background: var(--bg-primary);
+  touch-action: pan-y;
+
+  &:hover { border-color: $primary-color; }
+  &--ghost { opacity: 0.45; }
+}
+
+.round-board__card-open {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: $spacing-sm;
+  padding: $spacing-md;
+  padding-bottom: calc(var(--round-action-size) + #{$spacing-md});
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: grab;
+}
+
+.round-board__actions {
+  position: absolute;
+  right: $spacing-sm;
+  bottom: $spacing-sm;
+  display: flex;
+  gap: $spacing-xs;
+
+  @media (hover: hover) {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(4px);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+
+    .round-board__card:hover &,
+    .round-board__card:has(:focus-visible) & {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+  }
+}
+
+.round-board__action {
+  display: grid;
+  place-items: center;
+  width: var(--round-action-size);
+  height: var(--round-action-size);
+  padding: 0;
+  border: none;
+  border-radius: $radius-sm;
+  color: #fff;
+  cursor: pointer;
+
+  &--copy {
+    background: rgba($primary-color, 0.8);
+    &:hover { background: $primary-light; }
+  }
+
+  &--delete {
+    background: rgba($error-color, 0.8);
+    &:hover { background: $error-color; }
+  }
+}
+
+.round-board__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $spacing-xs;
+  font-size: $font-size-sm;
+  color: $text-secondary;
+}
+
+.round-detail__header,
+.round-detail__actions {
+  display: flex;
+  align-items: center;
+  gap: $spacing-sm;
+}
+
+.round-detail__actions {
+  margin-left: auto;
+}
+
+.round-detail__sections {
+  --round-detail-border: color-mix(in srgb, var(--text-primary) 24%, transparent);
+  --round-detail-qa-bg: color-mix(in srgb, var(--text-primary) 4%, var(--bg-primary));
+}
+
+.round-detail__section {
+  border-color: var(--round-detail-border);
+  padding: $spacing-md;
+  margin-bottom: $spacing-md;
+
+  .detail-section__title,
+  .detail-section__edit {
+    border-color: var(--round-detail-border);
+  }
+}
+
+.round-detail__fields {
+  display: grid;
   gap: $spacing-md;
 }
 
-.timeline__card-head {
+.round-detail__status {
+  white-space: nowrap;
+}
+
+.round-board__card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -779,13 +1082,14 @@ const formatDateTime = (iso: string): string => {
   flex-wrap: wrap;
 }
 
-.timeline__round-type {
+.round-board__round-type {
   font-size: $font-size-md;
   font-weight: 700;
   color: $text-primary;
+  overflow-wrap: anywhere;
 }
 
-.timeline__round-status {
+.round-board__round-status {
   padding: 1px $spacing-sm;
   border-radius: $radius-full;
   font-size: $font-size-xs;
@@ -797,29 +1101,51 @@ const formatDateTime = (iso: string): string => {
   &--failed { background: rgba(231, 76, 60, 0.15); color: #e74c3c; }
 }
 
-.timeline__card-grid {
+.round-detail__card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
   gap: $spacing-sm $spacing-lg;
+
+  .detail-field__label {
+    font-weight: 700;
+    color: $detail-body-color;
+  }
+
+  .detail-field__value:not(.is-empty) {
+    font-weight: 500;
+    color: color-mix(in srgb, #{$text-primary} 35%, #{$text-secondary});
+  }
 }
 
-.timeline__text-block {
+.round-detail__text-block {
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 
-.timeline__text-label {
-  font-size: $font-size-xs;
-  font-weight: 600;
-  color: $text-secondary;
-  letter-spacing: 0.03em;
+.round-detail__qa-list {
+  gap: $spacing-lg;
 }
 
-.timeline__text-content {
+.round-detail__qa {
+  display: grid;
+  gap: $spacing-sm;
+  padding: $spacing-md;
+  border: 1px solid var(--round-detail-border);
+  border-radius: $radius-md;
+  background: var(--round-detail-qa-bg);
+}
+
+.round-detail__text-label {
   font-size: $font-size-md;
-  font-weight: 600;
+  font-weight: 700;
   color: $text-primary;
+}
+
+.round-detail__text-content {
+  font-size: $font-size-md;
+  font-weight: 400;
+  color: $text-secondary;
   line-height: 1.6;
   white-space: pre-wrap;
   word-break: break-word;
@@ -827,7 +1153,6 @@ const formatDateTime = (iso: string): string => {
 
   &.is-empty {
     color: $text-light;
-    font-weight: 400;
     font-style: italic;
     opacity: 0.5;
   }
@@ -858,13 +1183,6 @@ const formatDateTime = (iso: string): string => {
   border: none;
   font-family: $font-family;
 
-  &--primary {
-    background: $primary-color;
-    color: $text-white;
-
-    &:hover { background: $primary-light; }
-  }
-
   &--secondary {
     background: $bg-glass;
     color: $text-primary;
@@ -891,8 +1209,7 @@ const formatDateTime = (iso: string): string => {
 
 // 响应式：仅 tablet，无 mobile
 @include tablet {
-  .detail-section__grid,
-  .timeline__card-grid {
+  .detail-section__grid {
     grid-template-columns: 1fr;
   }
 }

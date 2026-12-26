@@ -1,19 +1,17 @@
 <template>
-  <div class="interview-panel">
+  <div class="interview-panel" :class="{ 'interview-panel--board': !selectedId && !showArchiveBox }">
     <!-- 详情视图（v-show 保留列表滚动位置） -->
     <InterviewDetail
-      v-show="selectedId"
+      v-if="selectedId"
+      :key="selectedId"
       :interview="selectedInterview"
-      :mode="detailMode"
+      :start-editing="creatingInterview"
       @back="onDetailBack"
-      @edit="detailMode = 'edit'"
       @ai="openAIPanel(selectedId!, 'mockInterview')"
-      @saved="onDetailSaved"
-      @cancel="onDetailCancel"
     />
 
     <!-- 列表视图 -->
-    <div v-show="!selectedId && !showArchiveBox">
+    <div v-show="!selectedId && !showArchiveBox" class="interview-panel__list">
     <!-- 顶部标题 + 操作按钮 -->
     <div class="interview-panel__header">
       <h2 class="interview-panel__title">
@@ -103,98 +101,50 @@
       <p class="empty__text">还没有面试记录，点击上方按钮开始记录</p>
     </div>
 
-    <!-- 三段分区 -->
     <template v-else>
-      <section v-if="ongoingInterviews.length > 0" class="interview-panel__segment">
-        <button class="interview-panel__segment-title" @click="toggleSegment('ongoing')">
-          <Icon
-            icon="mdi:chevron-right"
-            :width="20"
-            class="interview-panel__segment-arrow"
-            :class="{ 'is-collapsed': isCollapsed('ongoing') }"
-          />
-          进行中
-          <span class="interview-panel__segment-count">{{ ongoingInterviews.length }}</span>
-        </button>
-        <div v-show="!isCollapsed('ongoing')" class="interview-panel__grid">
-          <InterviewCard
-            v-for="i in ongoingInterviews"
-            :key="i.id"
-            :interview="i"
-            :selectable="batchMode"
-            :selected="selectedIds.has(i.id)"
-            @view="onView(i.id)"
-            @copy="onCopy(i.id)"
-            @delete="onDelete(i.id)"
-            @archive="onArchive(i.id)"
-            @ai="openAIPanel(i.id, 'mockInterview')"
-            @toggle-select="toggleSelect(i.id)"
-          />
-        </div>
-      </section>
-
-      <section v-if="upcomingInterviews.length > 0" class="interview-panel__segment">
-        <button class="interview-panel__segment-title" @click="toggleSegment('upcoming')">
-          <Icon
-            icon="mdi:chevron-right"
-            :width="20"
-            class="interview-panel__segment-arrow"
-            :class="{ 'is-collapsed': isCollapsed('upcoming') }"
-          />
-          即将面试
-          <span class="interview-panel__segment-count">{{ upcomingInterviews.length }}</span>
-        </button>
-        <div v-show="!isCollapsed('upcoming')" class="interview-panel__grid">
-          <InterviewCard
-            v-for="i in upcomingInterviews"
-            :key="i.id"
-            :interview="i"
-            :selectable="batchMode"
-            :selected="selectedIds.has(i.id)"
-            @view="onView(i.id)"
-            @copy="onCopy(i.id)"
-            @delete="onDelete(i.id)"
-            @archive="onArchive(i.id)"
-            @ai="openAIPanel(i.id, 'mockInterview')"
-            @toggle-select="toggleSelect(i.id)"
-          />
-        </div>
-      </section>
-
-      <section v-if="endedInterviews.length > 0" class="interview-panel__segment">
-        <button class="interview-panel__segment-title" @click="toggleSegment('ended')">
-          <Icon
-            icon="mdi:chevron-right"
-            :width="20"
-            class="interview-panel__segment-arrow"
-            :class="{ 'is-collapsed': isCollapsed('ended') }"
-          />
-          已结束
-          <span class="interview-panel__segment-count">{{ endedInterviews.length }}</span>
-        </button>
-        <div v-show="!isCollapsed('ended')" class="interview-panel__grid">
-          <InterviewCard
-            v-for="i in endedInterviews"
-            :key="i.id"
-            :interview="i"
-            :selectable="batchMode"
-            :selected="selectedIds.has(i.id)"
-            @view="onView(i.id)"
-            @copy="onCopy(i.id)"
-            @delete="onDelete(i.id)"
-            @archive="onArchive(i.id)"
-            @ai="openAIPanel(i.id, 'mockInterview')"
-            @toggle-select="toggleSelect(i.id)"
-          />
-        </div>
-      </section>
-
-      <!-- 筛选/搜索无匹配 -->
-      <div v-if="visibleInterviews.length === 0" class="interview-panel__empty">
-        <div class="empty__icon">
-          <Icon icon="mdi:filter-remove-outline" :width="64" />
-        </div>
-        <p class="empty__text">没有匹配的面试记录</p>
+      <p v-if="visibleInterviews.length === 0" class="interview-panel__empty empty__text">
+        没有匹配的面试记录
+      </p>
+      <div class="interview-panel__board">
+        <section
+          v-for="column in columns"
+          :key="column.status"
+          class="interview-panel__column"
+          :aria-label="INTERVIEW_STATUS_LABEL[column.status]"
+        >
+          <h3 class="interview-panel__column-title">
+            {{ INTERVIEW_STATUS_LABEL[column.status] }}
+            <span class="interview-panel__column-count">{{ column.interviews.length }}</span>
+          </h3>
+          <draggable
+            :model-value="column.interviews"
+            :disabled="batchMode"
+            :sort="false"
+            :animation="150"
+            :prevent-on-filter="false"
+            filter="button, a"
+            group="interview-board"
+            item-key="id"
+            ghost-class="interview-panel__card-ghost"
+            class="interview-panel__column-cards"
+            :class="{ 'interview-panel__column-cards--draggable': !batchMode }"
+            @change="onColumnChange(column.status, $event)"
+          >
+            <template #item="{ element: interview }">
+              <InterviewCard
+                :interview="interview"
+                :selectable="batchMode"
+                :selected="selectedIds.has(interview.id)"
+                @view="onView(interview.id)"
+                @copy="onCopy(interview.id)"
+                @delete="onDelete(interview.id)"
+                @archive="onArchive(interview.id)"
+                @ai="openAIPanel(interview.id, 'mockInterview')"
+                @toggle-select="toggleSelect(interview.id)"
+              />
+            </template>
+          </draggable>
+        </section>
       </div>
     </template>
     </div>
@@ -237,6 +187,9 @@ import { useResumeStore } from '@/stores/resumeStore'
 import { NSelect, NInput } from 'naive-ui'
 import { message as naiveMessage, dialog } from '@/plugins/naive-ui'
 import { Icon } from '@iconify/vue'
+import draggable from 'vuedraggable'
+import { INTERVIEW_STATUSES, INTERVIEW_STATUS_LABEL } from '@/types/interview'
+import type { Interview, InterviewStatus } from '@/types/interview'
 import InterviewCard from '@/components/dashboard/InterviewCard.vue'
 import InterviewDetail from '@/components/dashboard/InterviewDetail.vue'
 import InterviewCreateModal from '@/components/dashboard/InterviewCreateModal.vue'
@@ -251,7 +204,7 @@ const resumeStore = useResumeStore()
 // 活跃（未归档）面试数量，用于标题旁计数
 const activeCount = computed(() => interviews.value.filter(i => !i.archived).length)
 
-// ponytail: 按关联简历筛选——本地 ref + computed 过滤三段分区，不动 store
+// ponytail: 按关联简历筛选——本地 ref + computed 过滤看板卡片
 const filterResumeId = ref<string | null>(null)
 // 公司/岗位关键词搜索——与简历筛选同级，并入 filterFn，不动 store
 const searchKeyword = ref('')
@@ -265,7 +218,7 @@ const resumeFilterOptions = computed(() => {
     .sort((a, b) => a.label.localeCompare(b.label))
 })
 
-// 筛选后的三段分区：简历筛选 + 公司/岗位关键词，两者皆空则原样透传
+// 看板筛选：简历筛选 + 公司/岗位关键词，两者皆空则原样透传
 const filterFn = (i: { resumeId: string | null; company: string; position: string }) => {
   if (filterResumeId.value && i.resumeId !== filterResumeId.value) return false
   const kw = searchKeyword.value.trim().toLowerCase()
@@ -273,13 +226,30 @@ const filterFn = (i: { resumeId: string | null; company: string; position: strin
   return true
 }
 
-const upcomingInterviews = computed(() => store.upcomingInterviews.filter(filterFn))
-const ongoingInterviews = computed(() => store.ongoingInterviews.filter(filterFn))
-const endedInterviews = computed(() => store.endedInterviews.filter(filterFn))
+const columns = computed(() => {
+  const byStatus = {
+    drafting: store.upcomingInterviews,
+    interviewing: store.ongoingInterviews,
+    offer: store.offerInterviews,
+    closed: store.endedInterviews,
+  }
+  return INTERVIEW_STATUSES.map(status => ({
+    status,
+    interviews: byStatus[status].filter(filterFn),
+  }))
+})
+
+function onColumnChange(status: InterviewStatus, change: { added?: { element: Interview } }) {
+  if (batchMode.value || !change.added) return
+  const { id } = change.added.element
+  const interview = interviews.value.find(item => item.id === id)
+  if (!interview || interview.archived || interview.status === status) return
+  store.updateInterview({ ...interview, status })
+}
 
 // 详情视图选中态 + 模式（列表↔详情就地切换；详情可切编辑态）
 const selectedId = ref<string | null>(null)
-const detailMode = ref<'view' | 'edit'>('view')
+const creatingInterview = ref(false)
 const selectedInterview = computed(() =>
   selectedId.value ? interviews.value.find(i => i.id === selectedId.value) ?? null : null,
 )
@@ -293,20 +263,13 @@ const showArchiveBox = ref(false)
 // 进入归档箱时关闭详情视图（避免详情与归档箱同时显示）
 const openArchiveBox = () => {
   selectedId.value = null
-  detailMode.value = 'view'
+  creatingInterview.value = false
   showArchiveBox.value = true
 }
 
 // 批量删除模式
 const batchMode = ref(false)
 const selectedIds = ref<Set<string>>(new Set())
-
-// ponytail: 三段分区展开态——本地 ref，默认全展开，不持久化（YAGNI）
-const collapsed = ref<Record<string, boolean>>({})
-const toggleSegment = (key: string) => {
-  collapsed.value = { ...collapsed.value, [key]: !collapsed.value[key] }
-}
-const isCollapsed = (key: string) => !!collapsed.value[key]
 
 const showAIPanel = ref(false)
 const aiMode = ref<'mockInterview' | 'review' | 'parseJd'>('mockInterview')
@@ -325,13 +288,13 @@ const handleCreateMode = (mode: 'hand' | 'jd') => {
     // 新建空记录，直接进详情页编辑态
     const newId = store.createInterview()
     selectedId.value = newId
-    detailMode.value = 'edit'
+    creatingInterview.value = true
   }
 }
 
 const onView = (id: string) => {
   selectedId.value = id
-  detailMode.value = 'view'
+  creatingInterview.value = false
 }
 
 // ========== 批量删除 ==========
@@ -354,11 +317,7 @@ const toggleSelect = (id: string) => {
 }
 
 // 筛选后当前可见的面试（全选作用域）
-const visibleInterviews = computed(() => [
-  ...ongoingInterviews.value,
-  ...upcomingInterviews.value,
-  ...endedInterviews.value,
-])
+const visibleInterviews = computed(() => columns.value.flatMap(column => column.interviews))
 
 // 全选 / 取消全选：作用于当前所有可见卡片（受简历筛选影响）
 const allSelected = computed(() => {
@@ -396,28 +355,14 @@ const onBatchDelete = () => {
 // 退出详情：编辑态下若公司名为空（新建未填）则物理删除该空记录（不进回收站）
 const exitDetail = () => {
   const cur = selectedInterview.value
-  if (cur && detailMode.value === 'edit' && !cur.company.trim()) {
+  if (cur && creatingInterview.value && !cur.company.trim()) {
     store.purgeInterview(cur.id)
   }
   selectedId.value = null
-  detailMode.value = 'view'
+  creatingInterview.value = false
 }
 
 const onDetailBack = () => exitDetail()
-
-// 取消编辑：空记录（新建未填）退出并删除；已有记录切回只读
-const onDetailCancel = () => {
-  const cur = selectedInterview.value
-  if (cur && !cur.company.trim()) {
-    exitDetail()
-  } else {
-    detailMode.value = 'view'
-  }
-}
-
-const onDetailSaved = () => {
-  detailMode.value = 'view'
-}
 
 const onDelete = (id: string) => {
   dialog.warning({
@@ -431,7 +376,7 @@ const onDelete = (id: string) => {
       // 删除当前详情项时返回列表
       if (selectedId.value === id) {
         selectedId.value = null
-        detailMode.value = 'view'
+        creatingInterview.value = false
       }
     },
   })
@@ -449,7 +394,7 @@ const onArchive = (id: string) => {
       // 归档当前详情项时返回列表
       if (selectedId.value === id) {
         selectedId.value = null
-        detailMode.value = 'view'
+        creatingInterview.value = false
       }
     },
   })
@@ -472,14 +417,30 @@ const handleParsedJd = (fields: { company: string; position: string; salary: str
   const newId = store.createInterview(fields)
   naiveMessage.success('JD 解析成功，请补充信息')
   selectedId.value = newId
-  detailMode.value = 'edit'
+  creatingInterview.value = true
 }
 </script>
 
 <style lang="scss" scoped>
 .interview-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+
+  &--board {
+    min-height: 0;
+  }
+
+  &__list {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
   &__header {
     display: flex;
+    flex-shrink: 0;
     align-items: center;
     justify-content: space-between;
     margin-bottom: $spacing-xl;
@@ -530,65 +491,67 @@ const handleParsedJd = (fields: { company: string; position: string; salary: str
     padding: $spacing-3xl 0;
   }
 
-  &__segment {
-    margin-bottom: $spacing-xl;
-
-    &:last-child {
-      margin-bottom: 0;
-    }
+  &__board {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(220px, 1fr));
+    grid-template-rows: minmax(0, 1fr);
+    gap: $spacing-md;
+    overflow-x: auto;
+    overflow-y: hidden;
   }
 
-  &__segment-title {
+  &__column {
     display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    border: 1px solid $border-glass;
+    border-radius: $radius-lg;
+    background: $bg-glass;
+  }
+
+  &__column-title {
+    display: flex;
+    flex-shrink: 0;
     align-items: center;
     gap: $spacing-sm;
+    padding: $spacing-md $spacing-md 0;
+    margin: 0;
+    color: $text-primary;
     font-size: $font-size-md;
     font-weight: 600;
-    color: $text-primary;
-    margin: 0 0 $spacing-md;
-    // button 重置
-    padding: 0;
-    border: none;
-    background: none;
-    font-family: $font-family;
-    cursor: pointer;
-    user-select: none;
-    transition: color $transition-base;
-
-    &:hover {
-      color: $primary-color;
-    }
   }
 
-  &__segment-arrow {
-    transition: transform $transition-base;
+  &__column-count {
     color: $text-secondary;
-    flex-shrink: 0;
-
-    // ponytail: 收起时箭头朝右（默认），展开时旋转 90° 朝下
-    &.is-collapsed {
-      transform: rotate(0deg);
-    }
-    &:not(.is-collapsed) {
-      transform: rotate(90deg);
-    }
-  }
-
-  &__segment-count {
-    padding: 1px $spacing-sm;
-    background: $bg-glass;
-    color: $text-secondary;
-    border-radius: $radius-full;
     font-size: $font-size-xs;
-    font-weight: 600;
   }
 
-  &__grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-    grid-auto-rows: min-content;
-    align-items: start; // 卡片顶对齐、保留各自内容高度，不被同行最高的卡片撑高（倒计时段只在部分卡片出现）
-    gap: $spacing-xl;
+  &__column-cards {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-sm;
+    padding: $spacing-sm;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    @include scrollbar;
+
+    > :deep(.interview-card) {
+      flex-shrink: 0;
+    }
+
+    &--draggable :deep(.interview-card) {
+      cursor: grab;
+      touch-action: pan-y;
+    }
+  }
+
+  &__card-ghost {
+    opacity: 0.45;
   }
 }
 
@@ -656,13 +619,4 @@ const handleParsedJd = (fields: { company: string; position: string; salary: str
   }
 }
 
-// 响应式：仅 tablet，无 mobile
-@include tablet {
-  .interview-panel {
-    &__grid {
-      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-      gap: $spacing-md;
-    }
-  }
-}
 </style>

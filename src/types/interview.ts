@@ -5,9 +5,30 @@
 
 import { generateId } from '@/types/resume'
 
-export type InterviewStatus = 'drafting' | 'submitted' | 'interviewing' | 'offer' | 'rejected' | 'closed'
+export const INTERVIEW_STATUSES = ['drafting', 'interviewing', 'offer', 'closed'] as const
+export type InterviewStatus = (typeof INTERVIEW_STATUSES)[number]
+
+export const INTERVIEW_STATUS_LABEL: Record<InterviewStatus, string> = {
+  drafting: '准备中',
+  interviewing: '面试中',
+  offer: 'Offer',
+  closed: '已结束',
+}
+
+/** 兼容旧版 IndexedDB、绑定目录和备份中的面试状态。 */
+export function normalizeInterviewStatus(status: InterviewStatus | 'submitted' | 'rejected'): InterviewStatus {
+  switch (status) {
+    case 'submitted':
+      return 'drafting'
+    case 'rejected':
+      return 'closed'
+    default:
+      return status
+  }
+}
+export type InterviewRoundSection = 'basic' | 'qa' | 'notes'
+export type InterviewEditSection = 'basic' | 'position'
 export type RoundStatus = 'pending' | 'done' | 'passed' | 'failed'
-export type InterviewSegment = 'upcoming' | 'ongoing' | 'ended'
 export type InterviewFormat = 'onsite' | 'video' | 'phone'
 
 /** AI 结果缓存（三个功能各自缓存最新一次，随面试持久化） */
@@ -37,6 +58,12 @@ export interface CareerChoiceResult {
   generatedAt: string
 }
 
+export interface InterviewRoundQa {
+  id: string
+  question: string
+  answer: string
+}
+
 export interface InterviewRound {
   id: string
   roundType: string            // 轮次类型，预设可选项 + 用户自定义（如「三面」「加面」）
@@ -45,11 +72,19 @@ export interface InterviewRound {
   format: InterviewFormat | null
   interviewer: string          // 面试官姓名职务
   meetingLink: string          // 面试链接（腾讯会议 / Zoom / Meet 等）
-  questions: string            // 面试问题（多行文本）
-  answers: string              // 回答记录（多行文本）
+  qa?: InterviewRoundQa[]
+  // 旧版记录将问题和回答各存为一段多行文本。
+  questions?: string
+  answers?: string
   notes: string
   createdAt: string
   updatedAt: string
+}
+
+export function getRoundQa(round: InterviewRound): InterviewRoundQa[] {
+  if (round.qa) return round.qa
+  if (!round.questions && !round.answers) return []
+  return [{ id: round.id, question: round.questions ?? '', answer: round.answers ?? '' }]
 }
 
 export interface Interview {
@@ -103,44 +138,25 @@ export interface Interview {
   updatedAt: string
 }
 
-/**
- * 三段分区推断纯函数：纯按 status 映射。
- * drafting/submitted → upcoming，interviewing → ongoing，offer/rejected/closed → ended。
- */
-export function inferInterviewSegment(interview: Interview): InterviewSegment {
-  switch (interview.status) {
-    case 'drafting':
-    case 'submitted':
-      return 'upcoming'
-    case 'interviewing':
-      return 'ongoing'
-    case 'offer':
-    case 'rejected':
-    case 'closed':
-      return 'ended'
-  }
-}
-
-/** 工厂：新建一轮空白面试（默认 first 轮、pending、无 format/时间） */
+/** 工厂：新建一轮空白面试，默认待面。 */
 export function createEmptyRound(): InterviewRound {
   const now = new Date().toISOString()
   return {
     id: generateId(),
-    roundType: '一面',
+    roundType: '',
     scheduledAt: null,
     status: 'pending',
     format: null,
     interviewer: '',
     meetingLink: '',
-    questions: '',
-    answers: '',
+    qa: [],
     notes: '',
     createdAt: now,
     updatedAt: now,
   }
 }
 
-/** 工厂：新建一条空白面试记录（drafting、无轮次、未关联简历） */
+/** 工厂：新建一条空白面试记录（准备中、无轮次、未关联简历） */
 export function createEmptyInterview(): Interview {
   const now = new Date().toISOString()
   return {

@@ -31,7 +31,7 @@ const features = [
   { icon: 'mdi:text-search', title: 'JD 匹配分析', desc: '智能关键词扫描，提升投递匹配度' },
   { icon: 'mdi:creation', title: '一键优化', desc: 'AI 系统性润色整份简历，全面提升' },
   { icon: 'mdi:account-tie', title: '面试准备', desc: '生成面试题和复习要点，从容应战' },
-  { icon: 'mdi:briefcase-outline', title: '我的面试', desc: '多轮面试追踪，AI 模拟面试与复盘，三段分区' },
+  { icon: 'mdi:briefcase-outline', title: '我的面试', desc: '多轮面试追踪，AI 模拟面试与复盘，四列看板' },
   { icon: 'mdi:map-marker-path', title: '面试足迹', desc: '高德地图标注面试地点，连线测距，工作/面试地点切换' },
   { icon: 'mdi:scale-balance', title: 'AI 择业', desc: '多 offer 横向对比，五维评分给出推荐与置信度' },
   { icon: 'mdi:notebook-outline', title: '求职手账', desc: '记事本分类整理笔记，富文本图片待办，关联面试与简历' },

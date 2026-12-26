@@ -1,384 +1,325 @@
 <template>
-  <div class="interview-edit-form" ref="rootRef">
-    <!-- 公司信息区 -->
-    <div class="form-section">
-      <div class="form-section__title form-section__title--collapsible" @click="companyCollapsed = !companyCollapsed">
-        <Icon icon="mdi:office-building-outline" :width="16" />
-        <span>公司信息</span>
-        <span v-if="companyCollapsed" class="form-section__summary">{{ companySummary }}</span>
-        <Icon
-          class="form-section__chevron"
-          :class="{ 'form-section__chevron--collapsed': companyCollapsed }"
-          icon="mdi:chevron-down"
-          :width="18"
+  <div class="interview-edit-form">
+    <div v-if="section === 'basic'" class="form-grid">
+      <div class="form-field">
+        <label>公司 <span class="form-field__required">*</span></label>
+        <n-input
+          :value="form.company"
+          placeholder="必填"
+          @update:value="onFieldUpdate('company', $event)"
         />
       </div>
 
-      <div v-show="!companyCollapsed" class="form-grid">
-        <div class="form-field">
-          <label>公司 <span class="form-field__required">*</span></label>
-          <n-input
-            :value="form.company"
-            placeholder="必填"
-            @update:value="onFieldUpdate('company', $event)"
-          />
-        </div>
-
-        <div class="form-field">
-          <label>职位</label>
-          <n-input
-            :value="form.position"
-            placeholder="如：前端工程师"
-            @update:value="onFieldUpdate('position', $event)"
-          />
-        </div>
-
-        <div class="form-field">
-          <label>状态</label>
-          <n-select
-            :value="form.status"
-            :options="statusOptions"
-            @update:value="(v: string | null) => onFieldUpdate('status', v as InterviewStatus)"
-          />
-        </div>
-
-        <div class="form-field">
-          <label>薪资</label>
-          <n-input
-            :value="form.salary"
-            placeholder="如：20-30k·14薪"
-            @update:value="onFieldUpdate('salary', $event)"
-          />
-        </div>
-
-        <div class="form-field">
-          <label>
-            面试地点
-            <NTooltip placement="top" :style="{ maxWidth: '280px' }">
-              <template #trigger>
-                <Icon icon="mdi:information-outline" :width="14" class="field-tip-icon" />
-              </template>
-              <div style="line-height:1.6;">
-                · 点放大镜用 POI 搜索选地点：消耗基础搜索服务额度<br>
-                · 手输地址在「面试足迹」会调地理编码转坐标，消耗地理编码额度；成功后缓存，每条地址仅消耗一次
-              </div>
-            </NTooltip>
-            <span v-if="form.interviewLocationPoiSelected" class="poi-tag" title="经 POI 搜索定位">
-              <Icon icon="mdi:check-circle" :width="13" />
-              已定位
-            </span>
-          </label>
-          <div class="field-with-action">
-            <n-input
-              :value="form.interviewLocation"
-              placeholder="如：XX 大厦 12 楼"
-              @update:value="onFieldUpdate('interviewLocation', $event)"
-            />
-            <NButton
-              quaternary
-              :title="mapAvailable ? '搜索定位' : '地图功能未启用，点击去设置'"
-              class="field-with-action__btn"
-              @click="openPoiSearch('interviewLocation')"
-            >
-              <Icon icon="mdi:map-search-outline" :width="18" />
-            </NButton>
-          </div>
-        </div>
-
-        <div class="form-field">
-          <label>
-            工作地点
-            <NTooltip placement="top" :style="{ maxWidth: '280px' }">
-              <template #trigger>
-                <Icon icon="mdi:information-outline" :width="14" class="field-tip-icon" />
-              </template>
-              <div style="line-height:1.6;">
-                · 点放大镜用 POI 搜索选地点：消耗基础搜索服务额度<br>
-                · 手输地址在「面试足迹」会调地理编码转坐标，消耗地理编码额度；成功后缓存，每条地址仅消耗一次
-              </div>
-            </NTooltip>
-            <span v-if="form.locationPoiSelected" class="poi-tag" title="经 POI 搜索定位">
-              <Icon icon="mdi:check-circle" :width="13" />
-              已定位
-            </span>
-          </label>
-          <div class="field-with-action">
-            <n-input
-              :value="form.location"
-              placeholder="如：上海"
-              :disabled="locationSameAsInterview"
-              @update:value="onFieldUpdate('location', $event)"
-            />
-            <NButton
-              quaternary
-              :title="locationSameAsInterview ? '已同步面试地点' : (mapAvailable ? '搜索定位' : '地图功能未启用，点击去设置')"
-              class="field-with-action__btn"
-              :disabled="locationSameAsInterview"
-              @click="openPoiSearch('location')"
-            >
-              <Icon icon="mdi:map-search-outline" :width="18" />
-            </NButton>
-          </div>
-          <NCheckbox
-            :checked="locationSameAsInterview"
-            size="small"
-            class="field-same-checkbox"
-            @update:checked="onToggleLocationSame"
-          >
-            同面试地点（勾选后工作地点自动同步面试地点）
-          </NCheckbox>
-        </div>
-
-        <div class="form-field form-field--switch">
-          <label>面试足迹一直展示 <NSwitch :value="!!form.footprintAlwaysShow" @update:value="onFieldUpdate('footprintAlwaysShow', $event)" /></label>
-          <span class="field-hint-inline">开启后无视「超过 N 个月不显示」规则，始终展示在面试足迹；已归档的面试不展示在足迹中</span>
-        </div>
-
-        <PoiSearchModal
-          :visible="poiModalVisible"
-          @close="poiModalVisible = false"
-          @select="onPoiSelect"
+      <div class="form-field">
+        <label>职位</label>
+        <n-input
+          :value="form.position"
+          placeholder="如：前端工程师"
+          @update:value="onFieldUpdate('position', $event)"
         />
+      </div>
 
-        <div class="form-field">
-          <label>招聘渠道</label>
-          <n-select
-            :value="form.channel"
-            :options="channelOptions"
-            filterable
-            tag
-            placeholder="选择或输入"
-            @update:value="(v: string | null) => onFieldUpdate('channel', v ?? '')"
-          />
-        </div>
+      <div class="form-field">
+        <label>状态</label>
+        <n-select
+          :value="form.status"
+          :options="statusOptions"
+          @update:value="(v: string | null) => onFieldUpdate('status', v as InterviewStatus)"
+        />
+      </div>
 
-        <div class="form-field">
-          <label>联系人</label>
+      <div class="form-field">
+        <label>薪资</label>
+        <n-input
+          :value="form.salary"
+          placeholder="如：20-30k·14薪"
+          @update:value="onFieldUpdate('salary', $event)"
+        />
+      </div>
+
+      <div class="form-field">
+        <label>
+          面试地点
+          <NTooltip placement="top" :style="{ maxWidth: '280px' }">
+            <template #trigger>
+              <Icon icon="mdi:information-outline" :width="14" class="field-tip-icon" />
+            </template>
+            <div style="line-height:1.6;">
+              · 点放大镜用 POI 搜索选地点：消耗基础搜索服务额度<br>
+              · 手输地址在「面试足迹」会调地理编码转坐标，消耗地理编码额度；成功后缓存，每条地址仅消耗一次
+            </div>
+          </NTooltip>
+          <span v-if="form.interviewLocationPoiSelected" class="poi-tag" title="经 POI 搜索定位">
+            <Icon icon="mdi:check-circle" :width="13" />
+            已定位
+          </span>
+        </label>
+        <div class="field-with-action">
           <n-input
-            :value="form.contactName"
-            placeholder="HR 姓名"
-            @update:value="onFieldUpdate('contactName', $event)"
+            :value="form.interviewLocation"
+            placeholder="如：XX 大厦 12 楼"
+            @update:value="onFieldUpdate('interviewLocation', $event)"
           />
-        </div>
-
-        <div class="form-field">
-          <label>联系方式</label>
-          <n-input
-            :value="form.contactInfo"
-            placeholder="电话 / 邮箱 / 微信"
-            @update:value="onFieldUpdate('contactInfo', $event)"
-          />
-        </div>
-
-        <div class="form-field form-field--full">
-          <label>关联简历</label>
-          <n-select
-            :value="form.resumeId"
-            :options="resumeOptions"
-            clearable
-            placeholder="可选"
-            @update:value="(v: string | null) => onFieldUpdate('resumeId', v)"
-          />
-        </div>
-
-        <div class="form-field form-field--full">
-          <label>福利待遇</label>
-          <n-input
-            :value="form.benefits"
-            type="textarea"
-            :autosize="{ minRows: 2, maxRows: 6 }"
-            placeholder="如 13薪 / 补充医疗 / 免费三餐 / 弹性工时"
-            @update:value="onFieldUpdate('benefits', $event)"
-            @paste="onImagePaste($event, 'benefitsImages')"
-          />
-          <!-- 福利待遇截图区：点击上传 / 拖拽 / 粘贴 均走 addImages -->
-          <div
-            class="img-attachments"
-            :class="{ 'img-attachments--dragover': benefitsDragover }"
-            @dragover.prevent="benefitsDragover = true"
-            @dragleave.prevent="benefitsDragover = false"
-            @drop.prevent="onImageDrop($event, 'benefitsImages')"
+          <NButton
+            quaternary
+            :title="mapAvailable ? '搜索定位' : '地图功能未启用，点击去设置'"
+            class="field-with-action__btn"
+            @click="openPoiSearch('interviewLocation')"
           >
-            <div class="img-attachments__list">
-              <div v-for="(img, i) in form.benefitsImages" :key="i" class="img-attachments__item">
-                <NImage
-                  :src="img"
-                  :width="72"
-                  :height="72"
-                  object-fit="cover"
-                  class="img-attachments__thumb"
-                  :preview-src="img"
-                />
-                <button
-                  type="button"
-                  class="img-attachments__remove"
-                  title="删除"
-                  @click="removeImage('benefitsImages', i)"
-                >
-                  <Icon icon="mdi:close" :width="14" />
-                </button>
-              </div>
-              <button
-                type="button"
-                class="img-attachments__add"
-                @click="triggerFileInput('benefitsImages')"
-              >
-                <Icon icon="mdi:image-plus-outline" :width="22" />
-                <span>上传截图</span>
-              </button>
-            </div>
-            <div class="img-attachments__bar">
-              <NButton size="small" quaternary @click="triggerFileInput('benefitsImages')">
-                <template #icon>
-                  <Icon icon="mdi:image-plus-outline" :width="16" />
-                </template>
-                添加图片
-              </NButton>
-              <span class="img-attachments__hint">{{ form.benefitsImages?.length ?? 0 }} 张 · 可粘贴/拖拽截图</span>
-            </div>
-            <input
-              ref="benefitsFileInputRef"
-              type="file"
-              accept="image/*"
-              multiple
-              class="img-attachments__file-input"
-              @change="onImageFileChange($event, 'benefitsImages')"
-            />
-          </div>
+            <Icon icon="mdi:map-search-outline" :width="18" />
+          </NButton>
         </div>
+      </div>
 
-        <div class="form-field form-field--full">
-          <label>JD / 职位描述</label>
+      <div class="form-field">
+        <label>
+          工作地点
+          <NTooltip placement="top" :style="{ maxWidth: '280px' }">
+            <template #trigger>
+              <Icon icon="mdi:information-outline" :width="14" class="field-tip-icon" />
+            </template>
+            <div style="line-height:1.6;">
+              · 点放大镜用 POI 搜索选地点：消耗基础搜索服务额度<br>
+              · 手输地址在「面试足迹」会调地理编码转坐标，消耗地理编码额度；成功后缓存，每条地址仅消耗一次
+            </div>
+          </NTooltip>
+          <span v-if="form.locationPoiSelected" class="poi-tag" title="经 POI 搜索定位">
+            <Icon icon="mdi:check-circle" :width="13" />
+            已定位
+          </span>
+        </label>
+        <div class="field-with-action">
           <n-input
-            :value="form.jd"
-            type="textarea"
-            :autosize="{ minRows: 3, maxRows: 8 }"
-            placeholder="粘贴 JD 文本，或下方上传 JD 截图"
-            @update:value="onFieldUpdate('jd', $event)"
-            @paste="onImagePaste($event, 'jdImages')"
+            :value="form.location"
+            placeholder="如：上海"
+            :disabled="locationSameAsInterview"
+            @update:value="onFieldUpdate('location', $event)"
           />
-          <!-- JD 截图区：点击上传 / 拖拽 / 粘贴 均走 addImages -->
-          <div
-            class="img-attachments"
-            :class="{ 'img-attachments--dragover': jdDragover }"
-            @dragover.prevent="jdDragover = true"
-            @dragleave.prevent="jdDragover = false"
-            @drop.prevent="onImageDrop($event, 'jdImages')"
+          <NButton
+            quaternary
+            :title="locationSameAsInterview ? '已同步面试地点' : (mapAvailable ? '搜索定位' : '地图功能未启用，点击去设置')"
+            class="field-with-action__btn"
+            :disabled="locationSameAsInterview"
+            @click="openPoiSearch('location')"
           >
-            <div class="img-attachments__list">
-              <div v-for="(img, i) in form.jdImages" :key="i" class="img-attachments__item">
-                <NImage
-                  :src="img"
-                  :width="72"
-                  :height="72"
-                  object-fit="cover"
-                  class="img-attachments__thumb"
-                  :preview-src="img"
-                />
-                <button
-                  type="button"
-                  class="img-attachments__remove"
-                  title="删除"
-                  @click="removeImage('jdImages', i)"
-                >
-                  <Icon icon="mdi:close" :width="14" />
-                </button>
-              </div>
-              <button
-                type="button"
-                class="img-attachments__add"
-                @click="triggerFileInput('jdImages')"
-              >
-                <Icon icon="mdi:image-plus-outline" :width="22" />
-                <span>上传截图</span>
-              </button>
-            </div>
-            <div class="img-attachments__bar">
-              <NButton size="small" quaternary @click="triggerFileInput('jdImages')">
-                <template #icon>
-                  <Icon icon="mdi:image-plus-outline" :width="16" />
-                </template>
-                添加图片
-              </NButton>
-              <span class="img-attachments__hint">{{ form.jdImages?.length ?? 0 }} 张 · 可粘贴/拖拽截图</span>
-            </div>
-            <input
-              ref="jdFileInputRef"
-              type="file"
-              accept="image/*"
-              multiple
-              class="img-attachments__file-input"
-              @change="onImageFileChange($event, 'jdImages')"
-            />
-          </div>
+            <Icon icon="mdi:map-search-outline" :width="18" />
+          </NButton>
         </div>
+        <NCheckbox
+          :checked="locationSameAsInterview"
+          size="small"
+          class="field-same-checkbox"
+          @update:checked="onToggleLocationSame"
+        >
+          同面试地点（勾选后工作地点自动同步面试地点）
+        </NCheckbox>
+      </div>
+
+      <div class="form-field form-field--switch">
+        <label>面试足迹一直展示 <NSwitch :value="!!form.footprintAlwaysShow" @update:value="onFieldUpdate('footprintAlwaysShow', $event)" /></label>
+        <span class="field-hint-inline">开启后无视「超过 N 个月不显示」规则，始终展示在面试足迹；已归档的面试不展示在足迹中</span>
+      </div>
+
+      <PoiSearchModal
+        :visible="poiModalVisible"
+        @close="poiModalVisible = false"
+        @select="onPoiSelect"
+      />
+
+      <div class="form-field">
+        <label>招聘渠道</label>
+        <n-select
+          :value="form.channel"
+          :options="channelOptions"
+          filterable
+          tag
+          placeholder="选择或输入"
+          @update:value="(v: string | null) => onFieldUpdate('channel', v ?? '')"
+        />
+      </div>
+
+      <div class="form-field">
+        <label>联系人</label>
+        <n-input
+          :value="form.contactName"
+          placeholder="HR 姓名"
+          @update:value="onFieldUpdate('contactName', $event)"
+        />
+      </div>
+
+      <div class="form-field">
+        <label>联系方式</label>
+        <n-input
+          :value="form.contactInfo"
+          placeholder="电话 / 邮箱 / 微信"
+          @update:value="onFieldUpdate('contactInfo', $event)"
+        />
+      </div>
+
+      <div class="form-field form-field--full">
+        <label>关联简历</label>
+        <n-select
+          :value="form.resumeId"
+          :options="resumeOptions"
+          clearable
+          placeholder="可选"
+          @update:value="(v: string | null) => onFieldUpdate('resumeId', v)"
+        />
       </div>
     </div>
-
-    <!-- 轮次区 -->
-    <div class="form-section">
-      <div class="form-section__title form-section__title--sticky">
-        <Icon icon="mdi:format-list-numbered" :width="16" />
-        <span>面试轮次</span>
-        <n-button size="small" quaternary class="form-section__action" @click="addRound">
-          <template #icon>
-            <Icon icon="mdi:plus" :width="16" />
-          </template>
-          添加轮次
-        </n-button>
-      </div>
-
-      <div v-if="form.rounds.length === 0" class="form-empty">
-        还没有面试轮次，点击「添加轮次」开始记录
-      </div>
-
-      <!-- ponytail: class 直接挂 draggable——它渲染为 flex 容器，gap 作用于内部轮次卡 -->
-      <draggable
-        v-model="sortableRounds"
-        class="form-rounds"
-        item-key="id"
-        handle=".round-editor__drag"
-        :animation="200"
-        ghost-class="round-editor--ghost"
-        :scroll="scrollContainer"
-        :scroll-sensitivity="80"
-        :scroll-speed="10"
-      >
-        <template #item="{ element: r, index: i }">
-          <InterviewRoundEditor
-            :round="r"
-            :index="i"
-            @update:round="onRoundUpdate(i, $event)"
-            @remove="onRoundRemove(i)"
-            @duplicate="onRoundDuplicate(i)"
+    <div v-else class="position-edit">
+      <div class="form-field form-field--full position-edit__section">
+        <label>职位描述</label>
+        <n-input
+          :value="form.jd"
+          type="textarea"
+          :autosize="{ minRows: 3, maxRows: 8 }"
+          placeholder="粘贴 JD 文本，或下方上传 JD 截图"
+          @update:value="onFieldUpdate('jd', $event)"
+          @paste="onImagePaste($event, 'jdImages')"
+        />
+        <!-- JD 截图区：点击上传 / 拖拽 / 粘贴 均走 addImages -->
+        <div
+          class="img-attachments"
+          :class="{ 'img-attachments--dragover': jdDragover }"
+          @dragover.prevent="jdDragover = true"
+          @dragleave.prevent="jdDragover = false"
+          @drop.prevent="onImageDrop($event, 'jdImages')"
+        >
+          <div class="img-attachments__list">
+            <div v-for="(img, i) in form.jdImages" :key="i" class="img-attachments__item">
+              <NImage
+                :src="img"
+                :width="72"
+                :height="72"
+                object-fit="cover"
+                class="img-attachments__thumb"
+                :preview-src="img"
+              />
+              <button
+                type="button"
+                class="img-attachments__remove"
+                title="删除"
+                @click="removeImage('jdImages', i)"
+              >
+                <Icon icon="mdi:close" :width="14" />
+              </button>
+            </div>
+            <button
+              type="button"
+              class="img-attachments__add"
+              @click="triggerFileInput('jdImages')"
+            >
+              <Icon icon="mdi:image-plus-outline" :width="22" />
+              <span>上传截图</span>
+            </button>
+          </div>
+          <div class="img-attachments__bar">
+            <NButton size="small" quaternary @click="triggerFileInput('jdImages')">
+              <template #icon>
+                <Icon icon="mdi:image-plus-outline" :width="16" />
+              </template>
+              添加图片
+            </NButton>
+            <span class="img-attachments__hint">{{ form.jdImages?.length ?? 0 }} 张 · 可粘贴/拖拽截图</span>
+          </div>
+          <input
+            ref="jdFileInputRef"
+            type="file"
+            accept="image/*"
+            multiple
+            class="img-attachments__file-input"
+            @change="onImageFileChange($event, 'jdImages')"
           />
-        </template>
-      </draggable>
+        </div>
+      </div>
+      <div class="form-field form-field--full position-edit__section">
+        <label>福利待遇</label>
+        <n-input
+          :value="form.benefits"
+          type="textarea"
+          :autosize="{ minRows: 2, maxRows: 6 }"
+          placeholder="如 13薪 / 补充医疗 / 免费三餐 / 弹性工时"
+          @update:value="onFieldUpdate('benefits', $event)"
+          @paste="onImagePaste($event, 'benefitsImages')"
+        />
+        <!-- 福利待遇截图区：点击上传 / 拖拽 / 粘贴 均走 addImages -->
+        <div
+          class="img-attachments"
+          :class="{ 'img-attachments--dragover': benefitsDragover }"
+          @dragover.prevent="benefitsDragover = true"
+          @dragleave.prevent="benefitsDragover = false"
+          @drop.prevent="onImageDrop($event, 'benefitsImages')"
+        >
+          <div class="img-attachments__list">
+            <div v-for="(img, i) in form.benefitsImages" :key="i" class="img-attachments__item">
+              <NImage
+                :src="img"
+                :width="72"
+                :height="72"
+                object-fit="cover"
+                class="img-attachments__thumb"
+                :preview-src="img"
+              />
+              <button
+                type="button"
+                class="img-attachments__remove"
+                title="删除"
+                @click="removeImage('benefitsImages', i)"
+              >
+                <Icon icon="mdi:close" :width="14" />
+              </button>
+            </div>
+            <button
+              type="button"
+              class="img-attachments__add"
+              @click="triggerFileInput('benefitsImages')"
+            >
+              <Icon icon="mdi:image-plus-outline" :width="22" />
+              <span>上传截图</span>
+            </button>
+          </div>
+          <div class="img-attachments__bar">
+            <NButton size="small" quaternary @click="triggerFileInput('benefitsImages')">
+              <template #icon>
+                <Icon icon="mdi:image-plus-outline" :width="16" />
+              </template>
+              添加图片
+            </NButton>
+            <span class="img-attachments__hint">{{ form.benefitsImages?.length ?? 0 }} 张 · 可粘贴/拖拽截图</span>
+          </div>
+          <input
+            ref="benefitsFileInputRef"
+            type="file"
+            accept="image/*"
+            multiple
+            class="img-attachments__file-input"
+            @change="onImageFileChange($event, 'benefitsImages')"
+          />
+        </div>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed } from 'vue'
 import { Icon } from '@iconify/vue'
 import { NInput, NSelect, NButton, NCheckbox, NTooltip, NSwitch, NImage } from 'naive-ui'
-import draggable from 'vuedraggable'
 import type { SelectOption } from 'naive-ui'
-import type { Interview, InterviewStatus } from '@/types/interview'
-import { createEmptyRound } from '@/types/interview'
-import { generateId } from '@/types/resume'
+import type { Interview, InterviewStatus, InterviewEditSection } from '@/types/interview'
+import { INTERVIEW_STATUSES, INTERVIEW_STATUS_LABEL } from '@/types/interview'
 import { useInterviewStore } from '@/stores/interviewStore'
 import { useResumeStore } from '@/stores/resumeStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useRouter } from 'vue-router'
 import { message as naiveMessage, dialog } from '@/plugins/naive-ui'
-import InterviewRoundEditor from './InterviewRoundEditor.vue'
 import PoiSearchModal from './PoiSearchModal.vue'
 import type { PoiResult } from '@/services/amapService'
 import { geocode } from '@/services/amapService'
 import { useWorkerImageProcessor } from '@/composables/useWorkerImageProcessor'
 
-const props = defineProps<{ interview: Interview }>()
+const props = defineProps<{ interview: Interview; section: InterviewEditSection }>()
 
 const emit = defineEmits<{
   saved: []
@@ -408,33 +349,17 @@ const fileInputRefs = {
 const mapAvailable = computed(() => settingsStore.amapEnabled && !!settingsStore.amapKey)
 
 // ponytail: 本地可变副本，避免每次输入触发 store 防抖；保存时一次性写回
-const form = ref<Interview>(JSON.parse(JSON.stringify(props.interview)) as Interview)
+const initial = JSON.parse(JSON.stringify(props.interview)) as Interview
+const form = ref<Interview>(initial)
 
-// 公司信息折叠态（默认展开）；折叠时标题栏显示一行摘要
-const companyCollapsed = ref(false)
 // 高德 POI 搜索弹窗显隐 + 当前编辑目标（'interviewLocation' | 'location'）
 const poiModalVisible = ref(false)
 const poiTarget = ref<'interviewLocation' | 'location'>('interviewLocation')
 // 工作地点是否同面试地点（勾选后工作地点同步面试地点的地址+经纬度，且禁用编辑）
 // 状态持久化在 interview.locationSameAsInterview，保存时跟着落盘
 const locationSameAsInterview = ref(!!form.value.locationSameAsInterview)
-const companySummary = computed(() => {
-  const parts = [
-    form.value.company || '未命名',
-    form.value.position,
-    statusOptions.find(o => o.value === form.value.status)?.label,
-  ].filter(Boolean)
-  return parts.join(' · ')
-})
 
-const statusOptions: SelectOption[] = [
-  { label: '准备中', value: 'drafting' },
-  { label: '已投递', value: 'submitted' },
-  { label: '面试中', value: 'interviewing' },
-  { label: 'Offer', value: 'offer' },
-  { label: '未通过', value: 'rejected' },
-  { label: '已关闭', value: 'closed' },
-]
+const statusOptions = INTERVIEW_STATUSES.map(value => ({ value, label: INTERVIEW_STATUS_LABEL[value] }))
 
 const channelOptions: SelectOption[] = [
   { label: 'Boss 直聘', value: 'Boss 直聘' },
@@ -453,19 +378,6 @@ const resumeOptions = computed(() =>
     value: r.id,
   })),
 )
-
-// ponytail: draggable v-model 双向绑定——get 透传 form.rounds，set 拖拽后整体写回
-const sortableRounds = computed({
-  get: () => form.value.rounds,
-  set: (rounds) => { form.value = { ...form.value, rounds } },
-})
-
-// ponytail: 拖拽自动滚动——向上 closest 找到外层滚动容器 .dashboard__content 传给 SortableJS
-const rootRef = ref<HTMLElement | null>(null)
-const scrollContainer = ref<HTMLElement | undefined>(undefined)
-onMounted(() => {
-  scrollContainer.value = rootRef.value?.closest('.dashboard__content') ?? undefined
-})
 
 function onFieldUpdate<K extends keyof Interview>(key: K, value: Interview[K]) {
   const next = { ...form.value, [key]: value }
@@ -601,7 +513,7 @@ function openPoiSearch(target: 'interviewLocation' | 'location') {
       actionStyle: 'flex-direction: row-reverse; justify-content: center; gap: 12px !important;',
       onPositiveClick: () => {
         const goToSettings = () => router.push({ query: { tab: 'settings' } })
-        // 跳转前若有未保存改动 → 复用「保存/不保存/取消」三选，跳转即退出编辑态（对齐 handleCancel）
+        // 跳转前若有未保存改动 → 复用「保存/不保存/取消」三选，跳转即退出编辑态
         if (!isDirty()) {
           goToSettings()
           return
@@ -613,11 +525,7 @@ function openPoiSearch(target: 'interviewLocation' | 'location') {
           negativeText: '不保存',
           actionStyle: 'flex-direction: row-reverse; justify-content: center; gap: 12px !important;',
           onPositiveClick: () => {
-            if (save()) {
-              emit('saved')
-              emit('cancel')
-              goToSettings()
-            }
+            if (save()) goToSettings()
           },
           onNegativeClick: () => {
             emit('cancel')
@@ -673,57 +581,21 @@ function onToggleLocationSame(checked: boolean) {
   form.value = next
 }
 
-function addRound() {
-  form.value = { ...form.value, rounds: [...form.value.rounds, createEmptyRound()] }
-}
-
-function onRoundUpdate(index: number, round: Interview['rounds'][number]) {
-  const rounds = form.value.rounds.slice()
-  rounds[index] = round
-  form.value = { ...form.value, rounds }
-}
-
-function onRoundRemove(index: number) {
-  const round = form.value.rounds[index]
-  dialog.warning({
-    title: '删除面试轮次',
-    content: `确定要删除「第 ${index + 1} 轮 · ${round.roundType || '未命名轮次'}」吗？`,
-    positiveText: '删除',
-    negativeText: '取消',
-    actionStyle: 'flex-direction: row-reverse; justify-content: center; gap: 12px !important;',
-    onPositiveClick: () => {
-      const rounds = form.value.rounds.filter((_, i) => i !== index)
-      form.value = { ...form.value, rounds }
-    },
-  })
-}
-
-function onRoundDuplicate(index: number) {
-  // ponytail: 深拷贝该轮 + 新 id + 重置时间戳，插到原轮后面（复制插其后更直觉）
-  const now = new Date().toISOString()
-  const copy: Interview['rounds'][number] = {
-    ...JSON.parse(JSON.stringify(form.value.rounds[index])),
-    id: generateId(),
-    createdAt: now,
-    updatedAt: now,
-  }
-  const rounds = form.value.rounds.slice()
-  rounds.splice(index + 1, 0, copy)
-  form.value = { ...form.value, rounds }
-  naiveMessage.success('已复制轮次')
-}
-
-// 暴露给父组件（InterviewDetail edit header 的保存按钮）触发
 function save() {
-  if (!form.value.company.trim()) {
+  if (imageProcessing.value) {
+    naiveMessage.warning('图片正在处理，请稍后保存')
+    return false
+  }
+  if (props.section === 'basic' && !form.value.company.trim()) {
     naiveMessage.warning('请填写公司名称')
     return false
   }
-  interviewStore.updateInterview(form.value)
-  // ponytail: 保存后后台预 geocode 无经纬度的手输地址，落盘缓存结果。
-  // 进面试足迹 tab 时绝大多数面试已有经纬度，不再临时 geocode（避免坏数据如「线上」卡 8s 才画线）。
-  // 不 await——不阻塞保存返回；静默失败（失败标 geocodeFailed，足迹 tab 会统计提示）
-  prefetchGeocodeAfterSave(form.value)
+  const latest = interviewStore.interviews.find(item => item.id === props.interview.id)
+  if (!latest) return false
+  const changes = changedFields()
+  const saved = { ...latest, ...Object.fromEntries(changes) }
+  if (changes.length) interviewStore.updateInterview(saved)
+  if (props.section === 'basic') prefetchGeocodeAfterSave(saved)
   emit('saved')
   return true
 }
@@ -794,85 +666,20 @@ function prefetchGeocodeAfterSave(saved: Interview) {
   }
 }
 
-/** 表单是否有未保存改动（对比 form 与初始 interview，纯 JSON 比对） */
-function isDirty(): boolean {
-  return JSON.stringify(form.value) !== JSON.stringify(props.interview)
+function changedFields() {
+  return (Object.keys(form.value) as (keyof Interview)[])
+    .filter(key => JSON.stringify(form.value[key]) !== JSON.stringify(initial[key]))
+    .map(key => [key, form.value[key]] as const)
+}
+
+function isDirty() {
+  return imageProcessing.value || changedFields().length > 0
 }
 
 defineExpose({ save, isDirty })
 </script>
 
 <style lang="scss" scoped>
-.form-section {
-  // ponytail: 对齐只读态 .detail-section——实色卡片浮于面板背景，避免编辑态文字透底发虚
-  background: var(--bg-primary);
-  border: 1px solid var(--border-color);
-  border-radius: $radius-lg;
-  padding: $spacing-lg $spacing-xl;
-  display: flex;
-  flex-direction: column;
-  gap: $spacing-md;
-  margin-bottom: $spacing-md;
-
-  &:last-child {
-    margin-bottom: 0;
-  }
-
-  &__title {
-    display: flex;
-    align-items: center;
-    gap: $spacing-xs;
-    font-weight: 600;
-    font-size: $font-size-sm;
-    color: $text-secondary;
-
-    &--collapsible {
-      cursor: pointer;
-      user-select: none;
-
-      &:hover {
-        color: $text-primary;
-      }
-    }
-  }
-
-  &__summary {
-    margin-left: $spacing-xs;
-    font-weight: 400;
-    font-size: $font-size-xs;
-    color: $text-light;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  &__chevron {
-    margin-left: auto;
-    color: $text-light;
-    transition: transform $transition-base;
-
-    &--collapsed {
-      transform: rotate(-90deg);
-    }
-  }
-
-  &__action {
-    margin-left: auto;
-  }
-
-  // ponytail: 轮次标题吸顶——top 跟随 InterviewDetail header 高度（--detail-header-h 由父级测量写入）。
-  // 负 margin + 等宽 padding 拉满卡片宽度，实色背景覆盖下方滚上来的内容，底部 border 分隔
-  &__title--sticky {
-    position: sticky;
-    top: var(--detail-header-h, 0px);
-    z-index: 5;
-    margin: (-$spacing-lg) (-$spacing-xl) 0;
-    padding: $spacing-lg $spacing-xl;
-    background: var(--bg-primary);
-    border-bottom: 1px solid var(--border-color);
-  }
-}
-
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -881,6 +688,12 @@ defineExpose({ save, isDirty })
   @include tablet {
     grid-template-columns: 1fr;
   }
+}
+
+.position-edit__section + .position-edit__section {
+  margin-top: $spacing-lg;
+  padding-top: $spacing-lg;
+  border-top: 1px solid var(--border-bold);
 }
 
 .form-field {
@@ -967,21 +780,6 @@ defineExpose({ save, isDirty })
 :deep(.n-input .n-input__input-el),
 :deep(.n-input .n-input__textarea-el) {
   font-weight: 600;
-}
-
-.form-empty {
-  padding: $spacing-lg;
-  text-align: center;
-  font-size: $font-size-sm;
-  color: $text-light;
-  border: 1px dashed $border-glass;
-  border-radius: $radius-md;
-}
-
-.form-rounds {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
 }
 
 // 截图附件区（JD / 福利待遇共用）

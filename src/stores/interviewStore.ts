@@ -2,7 +2,7 @@
  * 「我的面试」Store
  *
  * 面试记录列表持久化（IndexedDB / 目录模式双后端）。
- * 三段分区（待面 / 进行中 / 已结束）由 inferInterviewSegment 纯函数推断。
+ * 看板直接按面试状态分列。
  * 与 consultStore 同骨架：shallowRef + 不可变 commit + 300ms 防抖持久化 +
  * visibilitychange/pagehide flush。无流式状态，比 consultStore 简单。
  */
@@ -23,7 +23,7 @@ import {
   setMeta,
 } from '@/utils/storageAdapter'
 import type { Interview, InterviewRound, MockInterviewResult, InterviewReviewResult, InterviewJdScanResult, CareerChoiceResult } from '@/types/interview'
-import { inferInterviewSegment, createEmptyInterview, createEmptyRound } from '@/types/interview'
+import { normalizeInterviewStatus, createEmptyInterview, createEmptyRound } from '@/types/interview'
 import { generateId } from '@/types/resume'
 import { message as naiveMessage } from '@/plugins/naive-ui'
 
@@ -49,6 +49,7 @@ const ROUND_TYPE_MIGRATION: Record<string, string> = {
 }
 const normalizeInterview = (i: Interview): Interview => ({
   ...i,
+  status: normalizeInterviewStatus(i.status),
   benefits: i.benefits ?? '',
   rounds: i.rounds.map(r => ({
     ...r,
@@ -89,21 +90,21 @@ export const useInterviewStore = defineStore('interview', () => {
   let _readyResolve!: () => void
   const ready = new Promise<void>(resolve => { _readyResolve = resolve })
 
-  // ========== Computed（三段分区，段内按 updatedAt 降序） ==========
+  // ========== Computed（看板分列，段内按 updatedAt 降序） ==========
 
-  // ponytail: 三段分区统一 filter 掉已归档，归档的面试不出现在卡片列表
+  // ponytail: 看板分列统一 filter 掉已归档，归档的面试不出现在卡片列表
   const notArchived = (i: Interview) => !i.archived
 
   const upcomingInterviews = computed<Interview[]>(() =>
     interviews.value
-      .filter(i => inferInterviewSegment(i) === 'upcoming' && notArchived(i))
+      .filter(i => i.status === 'drafting' && notArchived(i))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
   )
 
   const ongoingInterviews = computed<Interview[]>(() => {
     const now = Date.now()
     return interviews.value
-      .filter(i => inferInterviewSegment(i) === 'ongoing' && notArchived(i))
+      .filter(i => i.status === 'interviewing' && notArchived(i))
       // ponytail: 按下一面紧急度升序（越近越靠前，无未来轮次 Infinity 垫底）；同紧急度按 updatedAt 降序兜底
       .sort((a, b) => {
         const da = nextScheduledTs(a, now), db = nextScheduledTs(b, now)
@@ -114,7 +115,13 @@ export const useInterviewStore = defineStore('interview', () => {
 
   const endedInterviews = computed<Interview[]>(() =>
     interviews.value
-      .filter(i => inferInterviewSegment(i) === 'ended' && notArchived(i))
+      .filter(i => i.status === 'closed' && notArchived(i))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
+  )
+
+  const offerInterviews = computed<Interview[]>(() =>
+    interviews.value
+      .filter(i => i.status === 'offer' && notArchived(i))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)),
   )
 
@@ -191,7 +198,7 @@ export const useInterviewStore = defineStore('interview', () => {
           let min = Infinity
           for (const i of interviews.value) {
             // 仅对待面/进行中的面试提醒（已结束/已归档的不提醒）
-            if (inferInterviewSegment(i) === 'ended' || i.archived) continue
+            if (i.status === 'offer' || i.status === 'closed' || i.archived) continue
             const ts = nextScheduledTs(i, now)
             if (ts < min) min = ts
           }
@@ -209,7 +216,7 @@ export const useInterviewStore = defineStore('interview', () => {
 
   /**
    * 用新对象替换 interviews 中对应记录（不可变更新）。
-   * shallowRef 下原地改字段不触发响应式：三段分区 computed 依赖 interviews.value，
+   * shallowRef 下原地改字段不触发响应式：看板分列 computed 依赖 interviews.value，
    * 若记录引用不变则不重算 → UI 不更新。改任何字段后必须走这里整体替换。
    * rounds 也生成新数组引用，确保依赖 rounds 的视图刷新。
    * 返回新对象供调用方继续使用。
@@ -242,12 +249,11 @@ export const useInterviewStore = defineStore('interview', () => {
     interview.updatedAt = new Date().toISOString()
     const next = commitInterview(interview)
     persistInterview(next)
-    // status 流转到 offer/rejected 是强情绪事件 → 桌宠反馈（仅变化时触发，避免每次 update 都说）
+    // 状态变为 Offer 时 → 桌宠反馈（仅变化时触发，避免每次 update 都说）
     if (statusChanged) {
       try {
         const ps = usePetStore()
         if (interview.status === 'offer') void ps.sayCategory('offerGot')
-        else if (interview.status === 'rejected') void ps.sayCategory('rejected')
       } catch { /* pinia 未就绪，静默 */ }
     }
   }
@@ -416,8 +422,8 @@ export const useInterviewStore = defineStore('interview', () => {
     if (!interview) return
     const now = new Date().toISOString()
     const newRounds = [...interview.rounds, createEmptyRound()]
-    // ponytail: 有轮次了 → 自动改为面试中（仅 drafting/submitted 时提升）
-    const nextStatus = ['drafting', 'submitted'].includes(interview.status) ? 'interviewing' : interview.status
+    // ponytail: 有轮次了 → 自动改为面试中（仅准备中时提升）
+    const nextStatus = interview.status === 'drafting' ? 'interviewing' : interview.status
     const next = commitInterview({ ...interview, rounds: newRounds, status: nextStatus, updatedAt: now })
     persistInterview(next)
   }
@@ -522,6 +528,7 @@ export const useInterviewStore = defineStore('interview', () => {
     ready,
     upcomingInterviews,
     ongoingInterviews,
+    offerInterviews,
     endedInterviews,
     archivedInterviews,
     createInterview,

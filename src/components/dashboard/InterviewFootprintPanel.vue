@@ -201,7 +201,7 @@
             >
               <div class="footprint-card__head">
                 <span class="footprint-card__company">{{ item.iv.company || '未命名' }}</span>
-                <span class="footprint-card__status" :style="{ color: STATUS_COLOR[item.iv.status] }">● {{ STATUS_LABEL[item.iv.status] }}</span>
+                <span class="footprint-card__status" :style="{ color: STATUS_COLOR[item.iv.status] }">● {{ INTERVIEW_STATUS_LABEL[item.iv.status] }}</span>
               </div>
               <div class="footprint-card__meta">
                 <span v-if="item.iv.position">{{ item.iv.position }}</span>
@@ -260,6 +260,7 @@ import { useRouter } from 'vue-router'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { useInterviewStore } from '@/stores/interviewStore'
 import type { Interview, InterviewStatus } from '@/types/interview'
+import { INTERVIEW_STATUSES, INTERVIEW_STATUS_LABEL } from '@/types/interview'
 import { loadAMap, geocode, getMyPosition, calcDistance, formatDistance, type LngLat } from '@/services/amapService'
 import type { MapLocationItem } from '@/utils/storageAdapter'
 import PoiSearchModal from '@/components/dashboard/PoiSearchModal.vue'
@@ -340,29 +341,17 @@ const lastSearchedLocation = ref<{ lng: number; lat: number; name: string } | nu
 
 // 状态色映射
 const STATUS_COLOR: Record<InterviewStatus, string> = {
-  drafting: '#909399',      // 灰
-  submitted: '#409eff',     // 蓝
+  drafting: '#409eff',     // 蓝
   interviewing: '#e6a23c',  // 橙
   offer: '#67c23a',         // 绿
-  rejected: '#f56c6c',      // 红
   closed: '#73767a',        // 深灰
 }
-const STATUS_LABEL: Record<InterviewStatus, string> = {
-  drafting: '准备中',
-  submitted: '已投递',
-  interviewing: '面试中',
-  offer: 'Offer',
-  rejected: '未通过',
-  closed: '已关闭',
-}
-const legendItems = [
-  { status: 'drafting' as InterviewStatus, color: STATUS_COLOR.drafting, label: '准备中' },
-  { status: 'submitted' as InterviewStatus, color: STATUS_COLOR.submitted, label: '已投递' },
-  { status: 'interviewing' as InterviewStatus, color: STATUS_COLOR.interviewing, label: '面试中' },
-  { status: 'offer' as InterviewStatus, color: STATUS_COLOR.offer, label: 'Offer' },
-  { status: 'rejected' as InterviewStatus, color: STATUS_COLOR.rejected, label: '未通过' },
-]
-// echarts legend 风格筛选：点击图例项 toggle 该状态可见性，地图 marker + 列表 + 连线同步过滤
+const legendItems = INTERVIEW_STATUSES.map(status => ({
+  status,
+  color: STATUS_COLOR[status],
+  label: INTERVIEW_STATUS_LABEL[status],
+}))
+
 const hiddenStatuses = ref<Set<InterviewStatus>>(new Set())
 function toggleStatus(status: InterviewStatus) {
   const next = new Set(hiddenStatuses.value)
@@ -679,7 +668,7 @@ function infoContent(iv: Interview, pos: LngLat, isPoi: boolean): string {
     <div style="font-weight:600;font-size:14px;">${escapeHtml(iv.company || '未命名')}</div>
     <div style="color:#666;font-size:12px;margin-top:2px;">${escapeHtml(iv.position || '')}</div>
     <div style="margin-top:4px;font-size:12px;">
-      <span style="color:${STATUS_COLOR[iv.status]};">● ${STATUS_LABEL[iv.status]}</span>
+      <span style="color:${STATUS_COLOR[iv.status]};">● ${INTERVIEW_STATUS_LABEL[iv.status]}</span>
       <span style="color:#999;margin-left:8px;">${rounds} 轮</span>
     </div>
     ${addr ? `<div style="color:#999;font-size:12px;margin-top:2px;">📍 ${addrLabel}：${escapeHtml(addr)}</div>` : ''}

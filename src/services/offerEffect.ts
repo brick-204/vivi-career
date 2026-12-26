@@ -9,7 +9,6 @@ import {
 import { useInterviewStore } from '@/stores/interviewStore'
 import { usePetStore } from '@/stores/petStore'
 import type { Interview } from '@/types/interview'
-import { inferInterviewSegment } from '@/types/interview'
 
 // ========== 类型 ==========
 /**
@@ -50,7 +49,7 @@ const MAX_COMPANY_LEN = 12
 /**
  * 合格面试过滤（offer 雨 / 信封共用口径 X）：
  * 排除 rejected/closed 状态的公司，保留其余（drafting/submitted/interviewing/offer）。
- * 分区纯按 status（与 inferInterviewSegment 一致）。公司名 trim 后非空且不超长。
+ * 已结束的面试不参与比较。公司名 trim 后非空且不超长。
  */
 export function filterEligibleInterviews(interviews: Interview[]): Interview[] {
   return interviews.filter(it => {
@@ -59,7 +58,7 @@ export function filterEligibleInterviews(interviews: Interview[]): Interview[] {
     const name = it.company?.trim()
     if (!name || name.length > MAX_COMPANY_LEN) return false
     // ended 段仅 offer 保留，rejected/closed 排除
-    return !(inferInterviewSegment(it) === 'ended' && it.status !== 'offer')
+    return it.status !== 'closed'
   })
 }
 

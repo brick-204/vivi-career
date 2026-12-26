@@ -155,7 +155,6 @@
                     v-model:value="reviewRoundId"
                     :options="roundOptions"
                     placeholder="选择面试轮次"
-                    @update:value="onRoundSelect"
                   />
                   <div class="ia-readonly__row ia-readonly__row--block">
                     <span class="ia-readonly__label">面试问题</span>
@@ -307,6 +306,7 @@ import { useAIConfigStore } from '@/stores/aiConfigStore'
 import { useResumeStore } from '@/stores/resumeStore'
 import { useInterviewStore } from '@/stores/interviewStore'
 import { usePetStore } from '@/stores/petStore'
+import { getRoundQa } from '@/types/interview'
 import { serializeResumeForEvaluation } from '@/services/resumeSerializer'
 import { markdownToHtml } from '@/utils/markdownConverter'
 import { sanitizeHtml } from '@/utils/sanitizeHtml'
@@ -482,8 +482,14 @@ const resumeText = computed(() =>
 
 // ========== 面试复盘：轮次默认第1轮，可切换 ==========
 const reviewRoundId = ref<string | null>(null)
-const reviewQuestions = ref('')
-const reviewAnswers = ref('')
+const reviewRound = computed(() => targetInterview.value?.rounds.find(round => round.id === reviewRoundId.value))
+const reviewQa = computed(() => reviewRound.value ? getRoundQa(reviewRound.value) : [])
+const reviewQuestions = computed(() => reviewQa.value.some(item => item.question.trim())
+  ? reviewQa.value.map((item, index) => `${index + 1}. ${item.question || '未记录'}`).join('\n\n')
+  : '')
+const reviewAnswers = computed(() => reviewQa.value.some(item => item.answer.trim())
+  ? reviewQa.value.map((item, index) => `${index + 1}. ${item.answer || '未记录'}`).join('\n\n')
+  : '')
 
 const roundOptions = computed(() => {
   if (!targetInterview.value) return []
@@ -492,18 +498,6 @@ const roundOptions = computed(() => {
     value: r.id,
   }))
 })
-
-const onRoundSelect = (roundId: string | null) => {
-  if (!roundId || !targetInterview.value) {
-    reviewQuestions.value = ''
-    reviewAnswers.value = ''
-    return
-  }
-  const round = targetInterview.value.rounds.find(r => r.id === roundId)
-  if (!round) return
-  reviewQuestions.value = round.questions
-  reviewAnswers.value = round.answers
-}
 
 // ========== 缺项拦截提示（只读自动填充模式下，缺一不可） ==========
 const missingHint = computed(() => {
@@ -524,8 +518,7 @@ const missingHint = computed(() => {
   if (m === 'review') {
     // 无任何轮次，或选中轮无问题 → 引导完善
     if (targetInterview.value.rounds.length === 0) return '请回到面试添加面试轮次并填写问题后再使用'
-    const round = targetInterview.value.rounds.find(r => r.id === reviewRoundId.value)
-    if (round && !round.questions.trim()) return '该轮次暂无面试问题，请回到面试补充后再使用'
+    if (reviewRound.value && !reviewQuestions.value) return '该轮次暂无面试问题，请回到面试补充后再使用'
   }
   return ''
 })
@@ -571,15 +564,7 @@ const loadAllCachedResults = () => {
 
 /** 复盘模式：默认选第1轮并带出问题/回答 */
 const initReviewRound = () => {
-  const rounds = targetInterview.value?.rounds ?? []
-  if (rounds.length > 0) {
-    reviewRoundId.value = rounds[0].id
-    onRoundSelect(reviewRoundId.value)
-  } else {
-    reviewRoundId.value = null
-    reviewQuestions.value = ''
-    reviewAnswers.value = ''
-  }
+  reviewRoundId.value = targetInterview.value?.rounds[0]?.id ?? null
 }
 
 watch(() => props.show, (val) => {
@@ -628,8 +613,7 @@ const buildMessagesForMode = (): ChatMessage[] => {
     return buildInterviewReviewMessages({
       position: reviewPosition.value.trim(),
       jd: reviewJd.value.trim(),
-      questions: reviewQuestions.value.trim(),
-      answers: reviewAnswers.value.trim(),
+      qa: reviewQa.value,
       jdImages,
     })
   }

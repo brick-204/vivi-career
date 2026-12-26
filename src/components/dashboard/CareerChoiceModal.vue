@@ -192,6 +192,7 @@ import { buildCareerChoiceMessages, type CareerChoiceInterviewInput } from '@/se
 import { buildWebSearchBody } from '@/services/webSearchCapability'
 import { message as naiveMessage } from '@/plugins/naive-ui'
 import type { Interview, InterviewStatus, InterviewRound } from '@/types/interview'
+import { INTERVIEW_STATUS_LABEL } from '@/types/interview'
 
 const props = defineProps<{ show: boolean }>()
 const emit = defineEmits<{ close: [] }>()
@@ -213,20 +214,13 @@ const webSearchEnabled = computed(() => {
 // ========== 面试列表（过滤掉已归档的） ==========
 const interviewList = computed(() => interviewStore.interviews.filter(i => !i.archived))
 
-// ponytail: 内建中文映射（与 InterviewCard 同值），不为复用 6 行常量重构导出
-const STATUS_LABEL: Record<InterviewStatus, string> = {
-  drafting: '草稿', submitted: '已投递', interviewing: '面试中',
-  offer: 'Offer', rejected: '未通过', closed: '已结束',
-}
 const STATUS_STYLE: Record<InterviewStatus, { bg: string; color: string }> = {
-  drafting: { bg: 'rgba(120, 120, 120, 0.15)', color: '#999' },
-  submitted: { bg: 'rgba(52, 152, 219, 0.15)', color: '#3498db' },
+  drafting: { bg: 'rgba(52, 152, 219, 0.15)', color: '#3498db' },
   interviewing: { bg: 'rgba(243, 156, 18, 0.15)', color: '#f39c12' },
   offer: { bg: 'rgba(39, 174, 96, 0.15)', color: '#27ae60' },
-  rejected: { bg: 'rgba(231, 76, 60, 0.15)', color: '#e74c3c' },
   closed: { bg: 'rgba(120, 120, 120, 0.15)', color: '#999' },
 }
-const statusLabel = (s: InterviewStatus) => STATUS_LABEL[s]
+const statusLabel = (s: InterviewStatus) => INTERVIEW_STATUS_LABEL[s]
 const statusStyle = (s: InterviewStatus) => STATUS_STYLE[s]
 
 /** 轮次摘要：共 N 轮，最后一面：X */
