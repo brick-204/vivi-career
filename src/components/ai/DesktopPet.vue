@@ -36,7 +36,7 @@
     </transition>
     <button
       class="desktop-pet"
-      :class="{ 'is-dragging': dragging }"
+      :class="{ 'has-idle-gestures': petData.idleGestures }"
       @mousedown="onDown"
       @mouseup="onUp"
       @touchstart="onDown"
@@ -102,9 +102,12 @@ const sleeping = ref(false)
 // 短暂无交互后开始轮播安全空闲动作；idle 先播，避免一挂载就进入睡眠态。
 const SLEEP_AFTER_MS = 2_000
 const IDLE_ACTION_ROTATE_MS = 10_000
+const IDLE_GESTURE_MIN_MS = 15_000
+const IDLE_GESTURE_JITTER_MS = 10_000
 let sleepTimer: ReturnType<typeof setTimeout> | null = null
 let idleActionTimer: ReturnType<typeof setInterval> | null = null
 let idleActionIndex = -1
+let idleGestureIndex = 0
 const idleAction = ref<string>('idle')
 
 // ========== 桌宠 action 列（单击弹出，留扩展位） ==========
@@ -219,8 +222,9 @@ onMounted(() => {
 // ponytail: 切换桌宠时重建动画 + 打招呼（进页面走 onMounted 的 greet，这里只处理后续切换）
 watch(() => props.petId, (id) => {
   if (!id) return
-  wakePet()
+  idleGestureIndex = 0
   loadAnim(id)
+  wakePet()
   if (!props.drawerOpen) petStore.sayTimeGreet()
 })
 
@@ -236,6 +240,7 @@ const onHover = () => {
   const now = Date.now()
   if (now - lastHoverAt < HOVER_THROTTLE) return
   lastHoverAt = now
+  if (!isAIThinking.value && petData.value.hoverGesture) playTemporaryAction(petData.value.hoverGesture)
   petStore.sayCategory('hover')
 }
 
@@ -276,7 +281,7 @@ const syncBaseAction = () => {
     ? (draggingAction.value ?? 'idle')
     : isAIThinking.value
       ? 'thinking'
-      : hovering.value ? 'hover' : sleeping.value ? idleAction.value : 'idle'
+      : hovering.value && !petData.value.hoverGesture ? 'hover' : sleeping.value ? idleAction.value : 'idle'
   setBaseAction(action)
 }
 
@@ -327,13 +332,22 @@ watch(completedBaseAction, (action) => {
 
 const scheduleSleep = () => {
   cancelSleepTimer()
-  if (props.drawerOpen || dragging.value || hovering.value || isAIThinking.value) return
+  const canIdle = () => !props.drawerOpen && !dragging.value && !hovering.value && !isAIThinking.value
+  if (!canIdle()) return
+  const gestures = petData.value.idleGestures
+  if (gestures?.length) {
+    sleepTimer = setTimeout(() => {
+      sleepTimer = null
+      if (!canIdle()) return
+      playTemporaryAction(gestures[idleGestureIndex])
+      idleGestureIndex = (idleGestureIndex + 1) % gestures.length
+      scheduleSleep()
+    }, IDLE_GESTURE_MIN_MS + Math.random() * IDLE_GESTURE_JITTER_MS)
+    return
+  }
   sleepTimer = setTimeout(() => {
     sleepTimer = null
-    if (props.drawerOpen || dragging.value || hovering.value || isAIThinking.value) {
-      scheduleSleep()
-      return
-    }
+    if (!canIdle()) return
     sleeping.value = true
     startIdleActionCycle()
   }, SLEEP_AFTER_MS)
@@ -539,13 +553,10 @@ onBeforeUnmount(() => {
   padding: 0;
   transition: transform 0.2s;
 }
-.desktop-pet.is-dragging {
-  /* 跟手时由 wrap 禁用 transition，按钮自身 transform 仍可动 */
-}
-.desktop-pet:hover {
+.desktop-pet:not(.has-idle-gestures):hover {
   transform: translateY(-2px) scale(1.05);
 }
-.desktop-pet:active {
+.desktop-pet:not(.has-idle-gestures):active {
   transform: translateY(0) scale(0.98);
 }
 .desktop-pet__anim {

@@ -67,7 +67,11 @@ export function usePetRenderer() {
         return {
           action: selectedAction,
           data,
-          loop: selectedAction !== requestedAction || LOOP_ACTIONS.has(selectedAction),
+          loop: selectedAction !== requestedAction || (
+            LOOP_ACTIONS.has(selectedAction)
+            && selectedAction !== pet.hoverGesture
+            && !pet.idleGestures?.includes(selectedAction)
+          ),
         }
       }
     }

@@ -37,6 +37,9 @@ export interface DesktopPetConfig {
   lottieAnimationLoaders?: Record<string, LottieAnimationLoader>
   /** Initial action declared by the dotLottie manifest. */
   initialAnimation?: string
+  /** 偶尔从待机触发的一次性动作。 */
+  idleGestures?: readonly string[]
+  hoverGesture?: string
   /** 桌宠类型：lottie（JSON / .lottie 解析后）/ img（GIF/APNG/WebP/PNG/SVG）。缺省按 lottie 处理 */
   type?: 'lottie' | 'img'
   /** img 类型的 data URL（type=img 时有） */
@@ -62,6 +65,8 @@ export const DESKTOP_PETS: DesktopPetConfig[] = [
     visualScale: 1.6,
     initialAnimation: 'idle',
     lottieAnimationLoaders: xiaoyinAnimationLoaders,
+    idleGestures: ['look-around', 'stretch', 'yawn'],
+    hoverGesture: 'wave',
   },
 ]
 
