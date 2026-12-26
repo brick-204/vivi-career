@@ -1,0 +1,10 @@
+export type DashboardTab =
+  | 'overview'
+  | 'resumes'
+  | 'templates'
+  | 'interviews'
+  | 'interviewFootprint'
+  | 'journal'
+  | 'ai'
+  | 'trash'
+  | 'settings'

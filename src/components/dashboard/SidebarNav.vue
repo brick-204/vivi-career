@@ -1,89 +1,55 @@
 <template>
   <aside class="sidebar-nav">
-    <!-- 最近待面横幅：nav-top 位置时嵌在导航顶部 -->
-    <UpcomingInterviewBanner v-if="bannerPosition === 'nav-top'" />
-    <!-- 导航项 -->
-    <nav class="sidebar-nav__items">
-      <button
-        class="sidebar-nav__item"
-        :class="{ 'sidebar-nav__item--active': activeTab === 'resumes' }"
-        @click="$emit('update:activeTab', 'resumes')"
-      >
-        <Icon icon="mdi:file-document-outline" :width="20" />
-        <span class="sidebar-nav__item-label">我的简历</span>
-      </button>
-      <button
-        class="sidebar-nav__item"
-        :class="{ 'sidebar-nav__item--active': activeTab === 'templates' }"
-        @click="$emit('update:activeTab', 'templates')"
-      >
-        <Icon icon="mdi:view-grid-outline" :width="20" />
-        <span class="sidebar-nav__item-label">模版市场</span>
-      </button>
-      <button
-        class="sidebar-nav__item"
-        :class="{ 'sidebar-nav__item--active': activeTab === 'interviews' }"
-        @click="$emit('update:activeTab', 'interviews')"
-      >
-        <Icon icon="mdi:briefcase-outline" :width="20" />
-        <span class="sidebar-nav__item-label">我的面试</span>
-      </button>
-      <button
-        class="sidebar-nav__item"
-        :class="{ 'sidebar-nav__item--active': activeTab === 'interviewFootprint' }"
-        @click="$emit('update:activeTab', 'interviewFootprint')"
-      >
-        <Icon icon="mdi:map-marker-path" :width="20" />
-        <span class="sidebar-nav__item-label">面试足迹</span>
-      </button>
-      <button
-        class="sidebar-nav__item"
-        :class="{ 'sidebar-nav__item--active': activeTab === 'journal' }"
-        @click="$emit('update:activeTab', 'journal')"
-      >
-        <Icon icon="mdi:notebook-outline" :width="20" />
-        <span class="sidebar-nav__item-label">求职手账</span>
-      </button>
-      <button
-        class="sidebar-nav__item"
-        :class="{ 'sidebar-nav__item--active': activeTab === 'ai' }"
-        @click="$emit('update:activeTab', 'ai')"
-      >
-        <Icon icon="mdi:robot-outline" :width="20" />
-        <span class="sidebar-nav__item-label">AI 服务</span>
-      </button>
-      <button
-        class="sidebar-nav__item"
-        :class="{ 'sidebar-nav__item--active': activeTab === 'trash' }"
-        @click="$emit('update:activeTab', 'trash')"
-      >
-        <Icon icon="mdi:delete-outline" :width="20" />
-        <span class="sidebar-nav__item-label">回收站</span>
-      </button>
-      <button
-        class="sidebar-nav__item"
-        :class="{ 'sidebar-nav__item--active': activeTab === 'settings' }"
-        @click="$emit('update:activeTab', 'settings')"
-      >
-        <Icon icon="mdi:cog-outline" :width="20" />
-        <span class="sidebar-nav__item-label">设置</span>
-        <span
-          v-if="showAlert"
-          class="sidebar-nav__alert"
-          :class="{
-            'sidebar-nav__alert--red': directoryAlert === 'unbound',
-            'sidebar-nav__alert--yellow': directoryAlert === 'unauthorized',
-          }"
-          :title="
-            directoryAlert === 'unbound'
-              ? '可绑定本地目录使用，数据将以文件形式备份'
-              : '本地目录权限丢失，需重新授权'
-          "
+    <nav class="sidebar-nav__items" aria-label="控制台导航">
+      <div class="sidebar-nav__main">
+        <UpcomingInterviewBanner v-if="bannerPosition === 'nav-top'" />
+        <div
+          v-for="group in navGroups"
+          :key="group.items[0].tab"
+          class="sidebar-nav__group"
+          :role="group.label ? 'group' : undefined"
+          :aria-label="group.label"
         >
-          <Icon icon="mdi:exclamation-thick" :width="11" />
-          {{ directoryAlert === 'unbound' ? '未绑定' : '未授权' }}
-        </span>
-      </button>
+          <div v-if="group.label" class="sidebar-nav__group-label">{{ group.label }}</div>
+          <button
+            v-for="item in group.items"
+            :key="item.tab"
+            type="button"
+            class="sidebar-nav__item"
+            :aria-current="activeTab === item.tab ? 'page' : undefined"
+            :aria-label="item.label"
+            :title="item.label"
+            @click="$emit('update:activeTab', item.tab)"
+          >
+            <Icon :icon="item.icon" :width="20" aria-hidden="true" />
+            <span class="sidebar-nav__item-label">{{ item.label }}</span>
+          </button>
+        </div>
+      </div>
+      <div class="sidebar-nav__footer">
+        <button
+          v-for="item in footerItems"
+          :key="item.tab"
+          type="button"
+          class="sidebar-nav__item"
+          :aria-current="activeTab === item.tab ? 'page' : undefined"
+          :aria-label="item.tab === 'settings' && showAlert ? `设置，${alertLabel}` : item.label"
+          :title="item.tab === 'settings' && showAlert ? alertHint : item.label"
+          @click="$emit('update:activeTab', item.tab)"
+        >
+          <Icon :icon="item.icon" :width="20" aria-hidden="true" />
+          <span class="sidebar-nav__item-label">{{ item.label }}</span>
+          <span
+            v-if="item.tab === 'settings' && showAlert"
+            class="sidebar-nav__alert"
+            :class="`sidebar-nav__alert--${directoryAlert}`"
+            aria-hidden="true"
+          >
+            <Icon icon="mdi:exclamation-thick" :width="11" />
+            <span class="sidebar-nav__alert-label">{{ alertLabel }}</span>
+          </span>
+        </button>
+      </div>
     </nav>
   </aside>
 </template>
@@ -93,15 +59,50 @@ import { computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { Icon } from '@iconify/vue'
 import { useSettingsStore } from '@/stores/settingsStore'
+import type { DashboardTab } from '@/types/dashboard'
 import UpcomingInterviewBanner from '@/components/dashboard/UpcomingInterviewBanner.vue'
 
 const props = defineProps<{
-  activeTab: 'resumes' | 'templates' | 'interviews' | 'interviewFootprint' | 'journal' | 'ai' | 'trash' | 'settings'
+  activeTab: DashboardTab
 }>()
 
 defineEmits<{
-  'update:activeTab': [value: 'resumes' | 'templates' | 'interviews' | 'interviewFootprint' | 'journal' | 'ai' | 'trash' | 'settings']
+  'update:activeTab': [value: DashboardTab]
 }>()
+
+interface NavItem {
+  tab: DashboardTab
+  label: string
+  icon: string
+}
+
+const navGroups: { label?: string; items: NavItem[] }[] = [
+  { items: [{ tab: 'overview', label: '概览', icon: 'mdi:view-dashboard-outline' }] },
+  {
+    label: '简历管理',
+    items: [
+      { tab: 'resumes', label: '我的简历', icon: 'mdi:file-document-outline' },
+      { tab: 'templates', label: '模版市场', icon: 'mdi:view-grid-outline' },
+    ],
+  },
+  {
+    label: '求职管理',
+    items: [
+      { tab: 'interviews', label: '我的面试', icon: 'mdi:briefcase-outline' },
+      { tab: 'interviewFootprint', label: '面试足迹', icon: 'mdi:map-marker-path' },
+      { tab: 'journal', label: '求职手账', icon: 'mdi:notebook-outline' },
+    ],
+  },
+  {
+    label: '扩展服务',
+    items: [{ tab: 'ai', label: 'AI 服务', icon: 'mdi:robot-outline' }],
+  },
+]
+
+const footerItems: NavItem[] = [
+  { tab: 'trash', label: '回收站', icon: 'mdi:delete-outline' },
+  { tab: 'settings', label: '设置', icon: 'mdi:cog-outline' },
+]
 
 const settingsStore = useSettingsStore()
 const { interviewBannerPosition: bannerPosition } = storeToRefs(settingsStore)
@@ -134,26 +135,55 @@ watch(directoryAlert, (alert, prev) => {
 })
 
 const showAlert = computed(() => directoryAlert.value && !dismissed.value)
+const alertLabel = computed(() => directoryAlert.value === 'unbound' ? '未绑定' : '未授权')
+const alertHint = computed(() => directoryAlert.value === 'unbound'
+  ? '可绑定本地目录使用，数据将以文件形式备份'
+  : '本地目录权限丢失，需重新授权')
 </script>
 
 <style lang="scss" scoped>
 .sidebar-nav {
   flex-shrink: 0;
-  width: 240px;
-  height: 100%;
+  width: 216px;
+  min-height: 0;
   background: var(--sidebar-bg);
   border-right: 1px solid $border-glass;
   display: flex;
   flex-direction: column;
-  padding: $spacing-lg $spacing-md;
+  padding: $spacing-lg $spacing-sm $spacing-md;
   transition: width $transition-base;
   overflow: hidden;
 
   &__items {
     display: flex;
     flex-direction: column;
-    gap: $spacing-xs;
     flex: 1;
+    min-height: 0;
+  }
+
+  &__main {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 $spacing-xs $spacing-sm;
+    @include scrollbar;
+  }
+
+  &__group + &__group {
+    margin-top: $spacing-md;
+  }
+
+  &__group-label {
+    padding: 0 $spacing-md $spacing-sm;
+    color: color-mix(in srgb, #{$text-primary} 65%, #{$text-secondary});
+    font-size: $font-size-xs;
+    font-weight: $font-weight-semibold;
+  }
+
+  &__footer {
+    flex-shrink: 0;
+    padding: $spacing-sm $spacing-xs 0;
+    border-top: 1px solid $border-glass;
   }
 
   &__item {
@@ -161,30 +191,49 @@ const showAlert = computed(() => directoryAlert.value && !dismissed.value)
     display: flex;
     align-items: center;
     gap: $spacing-sm;
+    min-height: 40px;
     padding: $spacing-sm $spacing-md;
-    border-radius: $radius-md;      // 11px 珍珠按钮风格
+    border-radius: $radius-md;
     cursor: pointer;
     transition: background 0.15s ease, color 0.15s ease;
-    color: $text-secondary;
+    color: $text-primary;
     background: transparent;
     border: none;
     width: 100%;
     font-family: $font-family;
-    font-size: $font-size-md;
+    font-size: $font-size-sm;
+    font-weight: 500;
     white-space: nowrap;
+
+    & + & {
+      margin-top: $spacing-xs;
+    }
+
+    > svg {
+      flex-shrink: 0;
+      color: $text-secondary;
+    }
 
     &:hover {
       background: var(--bg-glass-hover);
-      color: $text-primary;
     }
 
-    &--active {
-      background: $primary-color;      // Action Blue
-      color: $text-white;
+    &[aria-current='page'] {
+      background: color-mix(in srgb, var(--dashboard-accent) 12%, transparent);
+      color: var(--dashboard-accent);
+      font-weight: $font-weight-semibold;
 
-      &:hover {
-        background: $primary-light;
-        color: $text-white;
+      > svg {
+        color: inherit;
+      }
+
+      &::before {
+        position: absolute;
+        inset: 9px auto 9px 0;
+        width: 3px;
+        border-radius: $radius-full;
+        background: currentColor;
+        content: '';
       }
     }
   }
@@ -194,11 +243,9 @@ const showAlert = computed(() => directoryAlert.value && !dismissed.value)
     text-overflow: ellipsis;
   }
 
-  // 设置 tab 角标：未绑定目录（红）/ 权限丢失（黄），右上角 pill
   &__alert {
-    position: absolute;
-    top: -3px;
-    right: -3px;
+    margin-left: auto;
+    flex-shrink: 0;
     min-width: 18px;
     height: 18px;
     padding: 0 4px;
@@ -215,11 +262,11 @@ const showAlert = computed(() => directoryAlert.value && !dismissed.value)
     box-shadow: 0 0 0 2px var(--sidebar-bg);
     z-index: 2;
 
-    &--red {
+    &--unbound {
       background: $error-color;
     }
 
-    &--yellow {
+    &--unauthorized {
       background: $warning-color;
     }
   }
@@ -229,16 +276,27 @@ const showAlert = computed(() => directoryAlert.value && !dismissed.value)
 @include tablet {
   .sidebar-nav {
     width: 64px;
-    padding: $spacing-md $spacing-xs;
-    align-items: center;
+    padding: $spacing-md $spacing-xs $spacing-sm;
 
     &__item {
       justify-content: center;
       padding: $spacing-sm;
     }
 
-    &__item-label {
+    &__item-label,
+    &__group-label,
+    &__alert-label {
       display: none;
+    }
+
+    &__group + &__group {
+      margin-top: $spacing-sm;
+    }
+
+    &__alert {
+      position: absolute;
+      top: 1px;
+      right: 1px;
     }
   }
 }

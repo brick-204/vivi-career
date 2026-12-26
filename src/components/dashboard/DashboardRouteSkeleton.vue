@@ -27,46 +27,26 @@
       <!-- 桌面端侧边栏 -->
       <aside class="drs-sidebar">
         <div
-          v-for="i in 5"
-          :key="i"
+          v-for="(width, index) in navWidths"
+          :key="index"
           class="drs-nav-item"
-          :class="{ 'drs-nav-item--active': i === 1 }"
+          :class="{ 'drs-nav-item--active': index === 0 }"
         >
           <div class="drs-icon" />
-          <div class="drs-bar" :style="{ width: navWidths[i - 1] }" />
+          <div class="drs-bar" :style="{ width }" />
+        </div>
+        <div class="drs-sidebar-footer">
+          <div v-for="width in footerWidths" :key="width" class="drs-nav-item">
+            <div class="drs-icon" />
+            <div class="drs-bar" :style="{ width }" />
+          </div>
         </div>
       </aside>
 
       <!-- 内容区 -->
       <div class="drs-content">
         <div class="drs-content-inner">
-          <!-- 标题 + 操作按钮 -->
-          <div class="drs-toolbar">
-            <div class="drs-bar drs-title" style="width: 160px; height: 28px;" />
-            <span class="loading-text">加载中...</span>
-            <div class="drs-actions">
-              <div class="drs-pill drs-pill--accent" style="width: 96px; height: 34px;" />
-              <div class="drs-pill" style="width: 96px; height: 34px;" />
-            </div>
-          </div>
-
-          <!-- 搜索 + 排序工具栏 -->
-          <div class="drs-filter-bar">
-            <div class="drs-bar" style="width: 220px; height: 30px; border-radius: 6px;" />
-            <div class="drs-bar" style="width: 120px; height: 30px; border-radius: 6px;" />
-            <div class="drs-square" style="width: 30px; height: 30px;" />
-          </div>
-
-          <!-- 卡片网格 -->
-          <div class="drs-grid">
-            <div v-for="i in 6" :key="i" class="drs-card">
-              <div class="drs-card__preview" />
-              <div class="drs-card__info">
-                <div class="drs-bar" style="width: 55%; height: 16px;" />
-                <div class="drs-bar" style="width: 40%; height: 12px; margin-top: 8px;" />
-              </div>
-            </div>
-          </div>
+          <DashboardSkeleton />
         </div>
       </div>
     </div>
@@ -74,8 +54,10 @@
 </template>
 
 <script setup lang="ts">
-// ponytail: 侧边栏 nav 文字宽度，模拟真实标签长度
-const navWidths = ['65%', '80%', '55%', '70%', '45%']
+import DashboardSkeleton from '@/components/dashboard/DashboardSkeleton.vue'
+
+const navWidths = ['65%', '58%', '58%', '58%', '58%', '58%', '55%']
+const footerWidths = ['46%', '32%']
 </script>
 
 <style lang="scss" scoped>
@@ -152,14 +134,25 @@ const navWidths = ['65%', '80%', '55%', '70%', '45%']
 
 .drs-sidebar {
   flex-shrink: 0;
-  width: 240px;
+  width: 216px;
   background: var(--sidebar-bg);
   border-right: 1px solid $border-glass;
   display: flex;
   flex-direction: column;
   gap: $spacing-xs;
-  padding: $spacing-lg $spacing-md;
+  padding: $spacing-lg $spacing-sm $spacing-md;
   overflow: hidden;
+
+  @include tablet {
+    width: 64px;
+    padding: $spacing-md $spacing-xs $spacing-sm;
+  }
+}
+
+.drs-sidebar-footer {
+  margin-top: auto;
+  padding-top: $spacing-sm;
+  border-top: 1px solid $border-glass;
 }
 
 .drs-nav-item {
@@ -168,11 +161,17 @@ const navWidths = ['65%', '80%', '55%', '70%', '45%']
   gap: $spacing-sm;
   padding: $spacing-sm $spacing-md;
   border-radius: $radius-md;
-  border-left: 2px solid transparent;
 
   &--active {
-    background: rgba($primary-color, 0.08);
-    border-left-color: $primary-color;
+    background: color-mix(in srgb, #{$primary-color} 12%, transparent);
+  }
+
+  @include tablet {
+    justify-content: center;
+
+    .drs-bar {
+      display: none;
+    }
   }
 }
 
@@ -207,58 +206,6 @@ const navWidths = ['65%', '80%', '55%', '70%', '45%']
   }
 }
 
-.drs-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: $spacing-md;
-}
-
-.drs-title {
-  flex-shrink: 0;
-}
-
-.drs-actions {
-  display: flex;
-  gap: $spacing-sm;
-}
-
-.drs-filter-bar {
-  display: flex;
-  align-items: center;
-  gap: $spacing-sm;
-}
-
-.drs-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: $spacing-lg;
-
-  @include tablet {
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: $spacing-md;
-  }
-}
-
-.drs-card {
-  border: 1px solid var(--border-color);
-  border-radius: $radius-lg;
-  overflow: hidden;
-  background: var(--bg-primary);
-}
-
-.drs-card__preview {
-  width: 100%;
-  height: 220px;
-  background: var(--bg-glass);
-}
-
-.drs-card__info {
-  padding: $spacing-md;
-  display: flex;
-  flex-direction: column;
-}
-
 // ========== 基础骨架元素 ==========
 .drs-bar,
 .drs-icon,
@@ -283,25 +230,4 @@ const navWidths = ['65%', '80%', '55%', '70%', '45%']
   animation: dashboard-route-shimmer 1.5s ease-in-out infinite;
 }
 
-.drs-pill--accent {
-  background: linear-gradient(90deg,
-    rgba($primary-color, 0.15) 25%,
-    rgba($primary-color, 0.25) 50%,
-    rgba($primary-color, 0.15) 75%
-  );
-}
-
-.drs-square {
-  border-radius: $radius-sm;
-  background: linear-gradient(90deg,
-    var(--bg-glass) 25%,
-    var(--bg-glass-hover) 50%,
-    var(--bg-glass) 75%
-  );
-  animation: dashboard-route-shimmer 1.5s ease-in-out infinite;
-}
-
-.drs-card__preview {
-  animation: dashboard-route-shimmer 1.5s ease-in-out infinite;
-}
 </style>

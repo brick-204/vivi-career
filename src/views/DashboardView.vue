@@ -10,9 +10,12 @@
 
       <!-- 内容区 -->
       <div class="dashboard__content">
-        <div class="dashboard__content-inner">
+        <div
+          class="dashboard__content-inner"
+          :class="{ 'dashboard__content-inner--interviews': activeTab === 'interviews' }"
+        >
           <!-- ponytail: 首屏等待 store 就绪时显示整体骨架，避免空白 -->
-          <DashboardSkeleton v-if="!storesReady" />
+          <DashboardSkeleton v-if="!storesReady" :variant="activeTab === 'interviewFootprint' ? 'interviews' : activeTab" />
           <!-- ponytail: 面板懒加载（defineAsyncComponent），切换 tab 首次加载时显示骨架 -->
           <component :is="panelMap[activeTab]" v-else />
         </div>
@@ -39,6 +42,7 @@ import { useJournalStore } from '@/stores/journalStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { usePetStore } from '@/stores/petStore'
 import type { QuoteCategory } from '@/data/petQuotes'
+import type { DashboardTab } from '@/types/dashboard'
 import AppHeader from '@/components/common/AppHeader.vue'
 import SidebarNav from '@/components/dashboard/SidebarNav.vue'
 import DashboardSkeleton from '@/components/dashboard/DashboardSkeleton.vue'
@@ -48,9 +52,14 @@ import UpcomingInterviewBanner from '@/components/dashboard/UpcomingInterviewBan
 // ponytail: 面板懒加载，首屏只加载当前 tab 对应面板，切换时按需加载
 // defineAsyncComponent 的 loadingComponent 在组件首次加载时显示
 // ponytail: 每个面板用不同 variant 的骨架屏，与实际布局匹配
-const skeletonFor = (variant: 'resumes' | 'templates' | 'ai' | 'trash' | 'settings' | 'interviews' | 'journal') =>
+const skeletonFor = (variant: Exclude<DashboardTab, 'interviewFootprint'>) =>
   defineComponent({ render: () => h(DashboardSkeleton, { variant }) })
 
+const OverviewPanel = defineAsyncComponent({
+  loader: () => import('@/components/dashboard/OverviewPanel.vue'),
+  loadingComponent: skeletonFor('overview'),
+  delay: 0,
+})
 const ResumeListPanel = defineAsyncComponent({
   loader: () => import('@/components/dashboard/ResumeListPanel.vue'),
   loadingComponent: skeletonFor('resumes'),
@@ -93,7 +102,8 @@ const SettingsPanel = defineAsyncComponent({
 })
 
 // ponytail: 面板映射表，供 <component :is> 动态渲染
-const panelMap: Record<string, Component> = {
+const panelMap: Record<DashboardTab, Component> = {
+  overview: OverviewPanel,
   resumes: ResumeListPanel,
   templates: TemplateMarketPanel,
   interviews: InterviewPanel,
@@ -113,13 +123,22 @@ const petStore = usePetStore()
 const route = useRoute()
 const router = useRouter()
 
-const activeTab = ref<'resumes' | 'templates' | 'interviews' | 'interviewFootprint' | 'journal' | 'ai' | 'trash' | 'settings'>('resumes')
+const isDashboardTab = (tab: unknown): tab is DashboardTab =>
+  typeof tab === 'string' && Object.prototype.hasOwnProperty.call(panelMap, tab)
+
+const activeTab = computed<DashboardTab>({
+  get: () => isDashboardTab(route.query.tab) ? route.query.tab : 'overview',
+  set: (tab) => {
+    if (tab !== activeTab.value) router.replace({ name: 'dashboard', query: { tab } })
+  },
+})
 const storesReady = ref(false)
 // 面试提示横幅位置（决定挂载点：top-bar / nav-top / corner）
 const bannerPosition = computed(() => settingsStore.interviewBannerPosition)
 
-// ponytail: tab → 桌宠话术分类映射；进 dashboard/切 tab 都说当前 tab 话术（不单独设 enterDashboard）
-const tabQuoteCategory: Record<typeof activeTab.value, QuoteCategory> = {
+// 进入工作台及切换面板时使用对应的桌宠话术。
+const tabQuoteCategory: Record<DashboardTab, QuoteCategory> = {
+  overview: 'enterOverview',
   resumes: 'enterResumes',
   templates: 'enterTemplates',
   interviews: 'enterInterviews',
@@ -130,34 +149,8 @@ const tabQuoteCategory: Record<typeof activeTab.value, QuoteCategory> = {
   settings: 'enterSettings',
 }
 
-// ponytail: URL ↔ activeTab 双向同步，isRouteChange 防循环
-const validTabs = ['resumes', 'templates', 'interviews', 'interviewFootprint', 'journal', 'ai', 'trash', 'settings'] as const
-let isRouteChange = false
-
-// URL → activeTab（处理 router.push 从子组件来的导航）
-watch(() => route.query.tab, (tab) => {
-  if (validTabs.includes(tab as any)) {
-    isRouteChange = true
-    activeTab.value = tab as typeof activeTab.value
-    isRouteChange = false
-  }
-}, { immediate: true })
-
-// activeTab → URL（侧边栏/默认切换时同步 URL，replace 避免多余历史记录）
-watch(activeTab, (tab) => {
-  if (!isRouteChange && route.query.tab !== tab) {
-    router.replace({ path: '/dashboard', query: { tab } })
-  }
-})
-
-// ponytail: 切 tab 说对应话术；首进由 onMounted 末尾统一说一次，这里跳过避免撞车
-// lastSaidTab 记录上次说过的 tab，相同则跳过——避免 onMounted 内 activeTab 改动触发 watch 后重复说同一句
-let tabQuoteMounted = false
-let lastSaidTab: typeof activeTab.value | null = null
-watch(activeTab, (tab) => {
-  if (!tabQuoteMounted) return
-  if (lastSaidTab === tab) return
-  lastSaidTab = tab
+watch([storesReady, activeTab], ([ready, tab]) => {
+  if (!ready || route.name !== 'dashboard') return
   petStore.sayCategory(tabQuoteCategory[tab])
 })
 
@@ -171,25 +164,22 @@ onMounted(async () => {
     journalStore.ready,
   ])
   storesReady.value = true
-  // 无简历且无 query tab 时默认显示模版市场
-  if (!route.query.tab && store.resumeCount === 0) {
-    activeTab.value = 'templates' // watch 会自动 replace URL
-  }
-  // ponytail: 进 dashboard 说当前 tab 话术（首进）；之后切 tab 走上方 watch
-  petStore.sayCategory(tabQuoteCategory[activeTab.value])
-  lastSaidTab = activeTab.value
-  tabQuoteMounted = true
 })
 </script>
 
 <style lang="scss" scoped>
 .dashboard {
+  --dashboard-accent: #{$secondary-color};
   height: 100vh;
   display: flex;
   flex-direction: column;
   background: $bg-secondary;
   overflow: hidden;
   position: relative;
+}
+
+[data-theme='light'] .dashboard {
+  --dashboard-accent: #{$primary-color};
 }
 
 // 主体区域（头部下方的侧边栏 + 内容）
@@ -214,6 +204,13 @@ onMounted(async () => {
   padding: $spacing-2xl;
   max-width: 1400px;
   margin: 0 auto;
+}
+
+.dashboard__content-inner--interviews {
+  box-sizing: border-box;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
 // 响应式

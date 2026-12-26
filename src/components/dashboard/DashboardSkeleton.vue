@@ -1,13 +1,33 @@
 <template>
   <!--
     ponytail: Dashboard 内容区骨架屏。
-    - 首屏 store 未就绪时由 DashboardView 直接渲染（整体等待，默认 resumes variant）
+    - 首屏 store 未就绪时由 DashboardView 按当前面板渲染
     - 各面板 defineAsyncComponent 的 loadingComponent 复用本组件（通过 variant prop 区分布局）
     - shimmer 用 opacity 动画（composite-only），与 EditorSkeleton 一致，避免 background-position repaint
   -->
   <div class="dashboard-skeleton">
+    <template v-if="variant === 'overview'">
+      <div class="dashboard-skeleton__header">
+        <span class="loading-text">加载中...</span>
+        <div class="sk-pill sk-pill--accent" style="width: 108px; height: 38px;" />
+      </div>
+      <div class="dashboard-skeleton__overview-stats">
+        <div v-for="i in 3" :key="i" class="dashboard-skeleton__card dashboard-skeleton__card-info">
+          <div class="sk-bar" style="width: 60%; height: 12px;" />
+          <div class="sk-bar" style="width: 30%; height: 24px;" />
+        </div>
+      </div>
+      <div class="dashboard-skeleton__overview-grid">
+        <div v-for="i in 4" :key="i" class="dashboard-skeleton__card dashboard-skeleton__card-info">
+          <div class="sk-bar" style="width: 40%; height: 16px;" />
+          <div class="sk-bar" style="width: 75%; height: 36px;" />
+          <div class="sk-bar" style="width: 65%; height: 36px;" />
+        </div>
+      </div>
+    </template>
+
     <!-- ========== resumes / journal: header + toolbar + 卡片网格 ========== -->
-    <template v-if="variant === 'resumes' || variant === 'journal'">
+    <template v-else-if="variant === 'resumes' || variant === 'journal'">
       <div class="dashboard-skeleton__header">
         <div class="dashboard-skeleton__title-wrap">
           <div class="sk-bar sk-bar--lg" style="width: 160px; height: 28px;" />
@@ -150,7 +170,7 @@
       </div>
     </template>
 
-    <!-- ========== interviews: header + 三段分区卡片列表 ========== -->
+    <!-- ========== interviews: header + 四列看板 ========== -->
     <template v-else-if="variant === 'interviews'">
       <div class="dashboard-skeleton__header">
         <div class="dashboard-skeleton__title-wrap">
@@ -160,13 +180,10 @@
           <div class="sk-pill sk-pill--accent" style="width: 120px; height: 34px;" />
         </div>
       </div>
-      <div v-for="i in 3" :key="i" class="dashboard-skeleton__section">
-        <div class="dashboard-skeleton__section-title">
-          <div class="sk-square" style="width: 20px; height: 20px;" />
-          <div class="sk-bar" style="width: 100px; height: 16px;" />
-        </div>
-        <div class="dashboard-skeleton__list">
-          <div v-for="j in (i === 1 ? 3 : 2)" :key="j" class="dashboard-skeleton__list-item">
+      <div class="dashboard-skeleton__interview-board">
+        <div v-for="i in 4" :key="i" class="dashboard-skeleton__interview-column">
+          <div class="sk-bar" style="width: 72px; height: 16px; margin-bottom: 12px;" />
+          <div class="dashboard-skeleton__list-item">
             <div class="dashboard-skeleton__list-item-info">
               <div class="sk-bar" style="width: 55%; height: 16px;" />
               <div class="sk-bar" style="width: 40%; height: 12px; margin-top: 4px;" />
@@ -179,11 +196,12 @@
 </template>
 
 <script setup lang="ts">
-// ponytail: variant prop 区分 6 种面板布局，默认 resumes
+import type { DashboardTab } from '@/types/dashboard'
+
 withDefaults(defineProps<{
-  variant?: 'resumes' | 'templates' | 'ai' | 'trash' | 'settings' | 'interviews' | 'journal'
+  variant?: Exclude<DashboardTab, 'interviewFootprint'>
 }>(), {
-  variant: 'resumes'
+  variant: 'overview'
 })
 </script>
 
@@ -198,6 +216,24 @@ withDefaults(defineProps<{
   display: flex;
   flex-direction: column;
   gap: $spacing-xl;
+
+  &__overview-stats,
+  &__overview-grid {
+    display: grid;
+    gap: $spacing-md;
+  }
+
+  &__overview-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  &__overview-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    @media (max-width: 760px) {
+      grid-template-columns: 1fr;
+    }
+  }
 
   // ========== Header ==========
   &__header {
@@ -233,6 +269,21 @@ withDefaults(defineProps<{
   }
 
   // ========== Card Grid (resumes / templates) ==========
+  &__interview-board {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(220px, 1fr));
+    gap: $spacing-md;
+    overflow: hidden;
+  }
+
+  &__interview-column {
+    min-height: 300px;
+    padding: $spacing-md;
+    border: 1px solid $border-glass;
+    border-radius: $radius-lg;
+    background: $bg-glass;
+  }
+
   &__grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
