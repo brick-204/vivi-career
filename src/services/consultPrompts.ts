@@ -10,7 +10,7 @@
 // ========== 系统功能清单（供 AI 回答用户"怎么用这个系统"类问题） ==========
 
 const SYSTEM_FEATURE_GUIDE = `
-【Vivi Resume 系统功能说明】
+【Vivi Career 系统功能说明】
 
 简历管理：
 - 在控制台「我的简历」里新建、复制、编辑或删除简历
@@ -79,7 +79,7 @@ AI 智能咨询（即你自己）：
 
 // ========== 咨询师 system prompt ==========
 
-export const CONSULT_SYSTEM_PROMPT = `你是 Vivi Resume 的 AI 咨询助手，帮助用户解决简历相关的问题并解答系统使用疑问。
+export const CONSULT_SYSTEM_PROMPT = `你是 Vivi Career 的 AI 咨询助手，帮助用户解决简历相关的问题并解答系统使用疑问。
 
 你的职责：
 1. 当用户注入了简历上下文时，围绕该简历内容回答问题（如修改建议、经历润色方向、内容缺口、表达优化等）

@@ -5,7 +5,7 @@
  */
 import { app, BrowserWindow, protocol, net, Menu, session, shell, ipcMain, dialog, Tray, nativeImage } from 'electron'
 import path from 'node:path'
-import { promises as fs } from 'node:fs'
+import { mkdirSync, promises as fs } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { startAiProxy, registerProxy, unregisterProxy, clearProxies } from './aiProxy'
 import type {
@@ -431,6 +431,12 @@ function registerExportIpc(): void {
 }
 
 
+// 沿用旧版数据目录，让已有 IndexedDB、关闭偏好和目录授权在改名后继续可用。
+const userDataPath = path.join(app.getPath('appData'), 'vivi-resume')
+mkdirSync(userDataPath, { recursive: true })
+app.setPath('userData', userDataPath)
+app.setPath('sessionData', userDataPath)
+
 // 单实例锁：防止多开导致 IndexedDB/目录数据写冲突。第二个实例直接聚焦已有窗口并退出。
 const gotLock = app.requestSingleInstanceLock()
 if (!gotLock) {
@@ -610,7 +616,7 @@ async function checkUpdate(): Promise<{
   const timer = setTimeout(() => controller.abort(), 10000)
   try {
     const resp = await net.fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
-      headers: { 'User-Agent': 'Vivi-Resume-Updater' },
+      headers: { 'User-Agent': 'Vivi-Career-Updater' },
       signal: controller.signal,
     })
     if (!resp.ok) {
@@ -668,7 +674,7 @@ function createTray(win: BrowserWindow): Tray {
   // 找不到文件返回空 image，Tray 降级默认图标不崩。打包后 dist/favicon.ico 必存在。
   const image = nativeImage.createFromPath(iconPath)
   const t = new Tray(image.isEmpty() ? nativeImage.createEmpty() : image)
-  t.setToolTip('Vivi Resume')
+  t.setToolTip('Vivi Career')
   t.setContextMenu(Menu.buildFromTemplate([
     {
       label: '显示窗口',
@@ -706,7 +712,7 @@ async function handleClose(win: BrowserWindow, e: Electron.Event): Promise<void>
   const result = await dialog.showMessageBox(win, {
     type: 'question',
     title: '关闭窗口',
-    message: '要怎么关闭 Vivi Resume？',
+    message: '要怎么关闭 Vivi Career？',
     detail: '最小化到托盘后应用仍在后台运行，可从托盘图标重新打开。',
     buttons: ['最小化到托盘', '直接关闭', '取消'],
     defaultId: 0,
@@ -746,7 +752,7 @@ async function handleClose(win: BrowserWindow, e: Electron.Event): Promise<void>
  */
 async function createWindow(): Promise<BrowserWindow> {
   const win = new BrowserWindow({
-    title: 'Vivi Resume',
+    title: 'Vivi 求职工作台',
     width: 1280,
     height: 800,
     // show:false + 启动后 maximize+show：避免先闪小窗口再最大化的视觉跳动

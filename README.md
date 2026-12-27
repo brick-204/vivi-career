@@ -1,10 +1,10 @@
 <div align="center">
 
-# 🧾 Vivi Resume
+# 🧾 Vivi Career
 
 **让每一次机会，触手可及。**
 
-一个纯客户端的中文简历编辑器，把简历、AI、面试、桌宠揉进一个工作台。
+Vivi 求职工作台集简历编辑、AI 求职助手、面试追踪和求职手账于一体。
 
 [![Vue](https://img.shields.io/badge/Vue-3.4-42b883)](https://vuejs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.4-3178c6)](https://www.typescriptlang.org)
@@ -23,7 +23,7 @@
 
 ---
 
-**Vivi Resume** 是一个面向个人求职者的纯客户端简历工作台：**9 套模板 + 双列实时编辑 + AI 帮帮（润色 / 评估 / JD 扫描 / 一键优化 / 面试准备 / 智能咨询） + 我的面试追踪 + 高德足迹地图 + Lottie 桌宠 + 求职手账**。所有数据写在浏览器本地（IndexedDB）或你自己绑定的目录，无后端、无需账号、无强制环境变量。
+**Vivi Career** 是一个面向个人求职者的纯客户端求职工作台：**9 套模板 + 双列实时编辑 + AI 帮帮（润色 / 评估 / JD 扫描 / 一键优化 / 面试准备 / 智能咨询） + 我的面试追踪 + 高德足迹地图 + Lottie 桌宠 + 求职手账**。所有数据写在浏览器本地（IndexedDB）或你自己绑定的目录，无后端、无需账号、无强制环境变量。
 
 适合：换工作要海投的海投族、想 AI 帮改简历的求职者、记面试复盘的人、想养一只桌宠的人。
 
@@ -34,7 +34,7 @@
 ### 首页 · Hero
 
 <div align="center">
-  <img src="./public/readme/hero.png" alt="Vivi Resume 首页" width="90%" />
+  <img src="./public/readme/hero.png" alt="Vivi Career 首页" width="90%" />
   <br />
   <sub>首页 · 让每一次机会触手可及</sub>
 </div>
@@ -362,6 +362,6 @@ src/
 
 <div align="center">
 
-**如果 Vivi Resume 帮你拿到了心仪的 offer，欢迎回来点个 ⭐**
+**如果 Vivi Career 帮你拿到了心仪的 offer，欢迎回来点个 ⭐**
 
 </div>

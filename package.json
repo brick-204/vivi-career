@@ -1,5 +1,5 @@
 {
-  "name": "vivi-resume",
+  "name": "vivi-career",
   "version": "1.4.0",
   "type": "module",
   "main": "dist-electron/main.js",

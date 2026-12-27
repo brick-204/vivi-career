@@ -7,7 +7,7 @@
           <span class="hero__label-icon">
             <Icon icon="mdi:star-four-points" :width="16" />
           </span>
-          AI 驱动的智能简历编辑器
+          Vivi 求职工作台
         </div>
         <h1 class="hero__title">
           <span class="hero__title-line">让每一次</span>
@@ -17,7 +17,7 @@
         </h1>
         <p class="hero__desc">
           8 款精美模板 · AI 智能润色 · 面试追踪与足迹 · AI 择业<br />
-          帮你打造令人印象深刻的中文简历
+          从准备简历到复盘面试，集中管理求职进度
         </p>
         <div class="hero__actions">
           <button class="hero__btn hero__btn--primary" @click="goToDashboard">

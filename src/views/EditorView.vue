@@ -311,7 +311,7 @@ const exportJSON = async () => {
       // 桌面端：主进程 showSaveDialog 确认后再写盘，避免提前提示
       // 桌面端 isElectron 分支内 electronAPI 必存在（preload contextBridge 注入）
       const res = await window.electronAPI!.saveFile({
-        defaultName: `${store.currentResume?.title || 'resume'}_vivi-resume_${formatTimestamp()}.json`,
+        defaultName: `${store.currentResume?.title || 'resume'}_vivi-career_${formatTimestamp()}.json`,
         filters: [{ name: 'JSON', extensions: ['json'] }],
         content: json,
         encoding: 'utf8',
@@ -417,7 +417,7 @@ const exportImage = async () => {
         reader.readAsDataURL(blob)
       })
       const res = await window.electronAPI!.saveFile({
-        defaultName: `${store.currentResume?.title || 'resume'}_vivi-resume_${formatTimestamp()}.png`,
+        defaultName: `${store.currentResume?.title || 'resume'}_vivi-career_${formatTimestamp()}.png`,
         filters: [{ name: 'PNG', extensions: ['png'] }],
         content: base64,
         encoding: 'base64',
@@ -460,7 +460,7 @@ const exportDOCX = async () => {
         reader.readAsDataURL(blob)
       })
       const res = await window.electronAPI!.saveFile({
-        defaultName: `${store.currentResume?.title || 'resume'}_vivi-resume_${formatTimestamp()}.docx`,
+        defaultName: `${store.currentResume?.title || 'resume'}_vivi-career_${formatTimestamp()}.docx`,
         filters: [{ name: 'DOCX', extensions: ['docx'] }],
         content: base64,
         encoding: 'base64',

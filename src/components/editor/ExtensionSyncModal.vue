@@ -1,12 +1,12 @@
 <template>
-  <NModal :show="true" preset="card" title="同步到 Vivi Resume 插件" style="width: min(520px, 92vw)" @update:show="v => { if (!v) emit('close') }">
+  <NModal :show="true" preset="card" title="同步到浏览器插件" style="width: min(520px, 92vw)" @update:show="v => { if (!v) emit('close') }">
     <div class="sync-content">
       <p>将当前简历的可见字段发送到浏览器插件，供招聘网页填表使用。隐藏字段、模板和历史 AI 结果不会发送。</p>
-      <p class="sync-hint">点击同步后，会自动连接当前浏览器中安装的 Vivi Resume 插件。</p>
+      <p class="sync-hint">点击同步后，会自动连接当前浏览器中安装的填表插件。</p>
       <NCheckbox v-model:checked="includeAiKey" :disabled="!aiStore.activeConfig">
         同时发送当前 AI 配置和 API Key
       </NCheckbox>
-      <p class="sync-hint">勾选后才能使用插件的“AI 辅助对应”；若无法勾选，请先在 Vivi Resume 配置并启用 AI。资料与密钥只保存在插件的浏览器会话中，重启浏览器后需重新同步。</p>
+      <p class="sync-hint">勾选后才能使用插件的“AI 辅助对应”；若无法勾选，请先在工作台配置并启用 AI。资料与密钥只保存在插件的浏览器会话中，重启浏览器后需重新同步。</p>
       <div class="sync-actions">
         <NButton @click="emit('close')">取消</NButton>
         <NButton type="primary" :loading="sending" :disabled="!resumeStore.currentResume" @click="send">同步到插件</NButton>

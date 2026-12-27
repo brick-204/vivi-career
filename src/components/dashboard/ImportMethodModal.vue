@@ -25,7 +25,7 @@
           <Icon icon="mdi:code-json" :width="32" />
         </div>
         <h3 class="method-card__title">JSON 导入</h3>
-        <p class="method-card__desc">导入 Vivi Resume 导出的 .json 文件</p>
+        <p class="method-card__desc">导入工作台导出的 .json 文件</p>
       </div>
     </div>
   </n-modal>

@@ -1184,13 +1184,13 @@ async function buildSidebarHeader(resume: Resume, ctx: DocxStyleContext): Promis
 
 /**
  * 导出简历为 DOCX 文件
- * 文件名格式：简历名称_vivi-resume_时间戳.docx
+ * 文件名格式：简历名称_vivi-career_时间戳.docx
  */
 export async function exportDocx(resume: Resume, filename?: string): Promise<Blob | void> {
   const ctx = buildStyleContext(resume)
   const timestamp = formatTimestamp()
   const title = resume.title || filename || 'resume'
-  const finalFilename = `${title}_vivi-resume_${timestamp}.docx`
+  const finalFilename = `${title}_vivi-career_${timestamp}.docx`
 
   // 页边距配置
   const pageMargin = {

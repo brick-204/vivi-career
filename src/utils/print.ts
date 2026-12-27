@@ -10,7 +10,7 @@ export interface PrintOptions {
   onBeforePrint?: () => void
   /** 打印后回调（打印对话框关闭后） */
   onAfterPrint?: () => void
-  /** 简历标题，用于设置打印文档的默认文件名（格式：标题_vivi-resume_时间戳） */
+  /** 简历标题，用于设置打印文档的默认文件名（格式：标题_vivi-career_时间戳） */
   filename?: string
 }
 
@@ -54,9 +54,9 @@ export async function printViaIframe(options: PrintOptions): Promise<void> {
     iframeDoc.close()
 
     // 设置打印文档标题，影响浏览器打印对话框的默认文件名
-    // 格式：简历名称_vivi-resume_时间戳
+    // 格式：简历名称_vivi-career_时间戳
     if (filename) {
-      iframeDoc.title = `${filename}_vivi-resume_${formatTimestamp()}`
+      iframeDoc.title = `${filename}_vivi-career_${formatTimestamp()}`
     }
 
     // 4. 注入样式
@@ -109,7 +109,7 @@ export async function buildResumePrintHtml(
 ): Promise<string> {
   const allCSS = await collectAllStyles()
   const clone = target.cloneNode(true) as HTMLElement
-  const title = filename ? `${filename}_vivi-resume_${formatTimestamp()}` : 'resume'
+  const title = filename ? `${filename}_vivi-career_${formatTimestamp()}` : 'resume'
   return (
     `<!DOCTYPE html><html><head><meta charset="UTF-8"><base href="${location.href}"><title>${title}</title>` +
     `<style>${allCSS.join('\n')}</style><style>${generatePrintOverrides(margin)}</style>` +

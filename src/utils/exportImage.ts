@@ -160,12 +160,12 @@ export async function exportAsImage(
       throw new Error('图片生成失败：domToBlob 返回空数据')
     }
 
-    // 3. 下载（文件名格式：简历名称_vivi-resume_时间戳.png）
+    // 3. 下载（文件名格式：简历名称_vivi-career_时间戳.png）
     if (returnBlob) return blob
     const url = URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `${filename}_vivi-resume_${formatTimestamp()}.png`
+    link.download = `${filename}_vivi-career_${formatTimestamp()}.png`
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)

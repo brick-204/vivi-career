@@ -3,8 +3,8 @@
     <!-- 左侧：Logo + 导航标签 -->
     <div class="app-header__left">
       <router-link to="/dashboard" class="app-header__logo">
-        <img src="/favicon.ico" alt="Vivi Resume" class="app-header__favicon" />
-        <span class="app-header__logo-text">Vivi Resume</span>
+        <img src="/favicon.ico" alt="Vivi Career" class="app-header__favicon" />
+        <span class="app-header__logo-text">Vivi Career</span>
       </router-link>
       <nav class="app-header__nav">
         <router-link to="/dashboard" class="app-header__nav-tab" active-class="app-header__nav-tab--active">
