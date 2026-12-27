@@ -41,7 +41,7 @@
     </div>
   </button>
 
-  <!-- 左/右下角悬浮卡（bottom-left / bottom-right）：fixed，三行布局加高避免横向过长 -->
+  <!-- 左下角位于侧栏底部，右下角悬浮 -->
   <button
     v-else-if="isCorner && shouldShow"
     class="upcoming-banner upcoming-banner--corner"
@@ -84,13 +84,14 @@ const { interviewBannerEnabled, interviewBannerPosition } = storeToRefs(settings
 const position = computed<InterviewBannerPosition>(() => interviewBannerPosition.value)
 const isCorner = computed(() => position.value === 'bottom-left' || position.value === 'bottom-right')
 
-const { nextRound, interview, countdownText, urgencyLevel } = useNextRoundCountdown(() => ongoingInterviews.value)
+const { nextRound, interview, countdownText, urgencyLevel } = useNextRoundCountdown(() => ongoingInterviews.value, 'banner')
 
 /** 具体面试时间「MM-DD 周X HH:MM」——复用 formatInterviewDate，与卡片一致 */
 const scheduledText = computed(() => formatInterviewDate(nextRound.value?.scheduledAt, true))
 
-// 开关开 + 有紧迫度（≤3天且有未来轮次）才显示
-const shouldShow = computed(() => interviewBannerEnabled.value && urgencyLevel.value !== null)
+const shouldShow = computed(() =>
+  interviewBannerEnabled.value && (urgencyLevel.value === 'near' || urgencyLevel.value === 'urgent'),
+)
 
 const goToInterviews = () => {
   router.push({ path: '/dashboard', query: { tab: 'interviews' } })
@@ -99,13 +100,6 @@ const goToInterviews = () => {
 
 <style lang="scss" scoped>
 // ponytail: 单组件按 position 切 4 套渲染：bar(满宽顶条) / nav(nav 内顶矩形卡) / corner(左下/右下悬浮卡)
-// 颜色分档共用：soon 蓝 / near 橙 / urgent 红+脉冲
-
-@mixin level-colors($bg, $color, $border) {
-  background: $bg;
-  color: $color;
-  border-color: $border;
-}
 
 .upcoming-banner {
   display: flex;
@@ -227,10 +221,8 @@ const goToInterviews = () => {
     }
   }
 
-  // ========== 形态：左/右下角悬浮卡 ==========
+  // ========== 形态：左/右下角提醒卡 ==========
   &--corner {
-    position: fixed;
-    bottom: $spacing-lg;
     z-index: 90;
     flex-direction: column;
     align-items: flex-start;
@@ -238,8 +230,6 @@ const goToInterviews = () => {
     padding: $spacing-sm $spacing-md;
     border-radius: $radius-lg;
     box-shadow: $shadow-md;
-    // ponytail: banner fixed 在 left:$spacing-lg(24px)，nav 宽 240px；
-    // max-width 留出与 nav 右边界的间距(200px→右边界224px，距nav 240px 留16px)，不贴边框
     max-width: 200px;
     overflow: hidden; // 兜底：固定格式文本(倒计时/日期)超长时裁剪而非撑破
 
@@ -254,43 +244,32 @@ const goToInterviews = () => {
     }
 
     &.upcoming-banner--bottom-left {
-      left: $spacing-lg;
+      position: relative;
+      width: 100%;
+      margin-bottom: $spacing-sm;
     }
     &.upcoming-banner--bottom-right {
+      position: fixed;
       right: $spacing-lg;
+      bottom: $spacing-lg;
     }
   }
 
-  // ========== 颜色分档 ==========
-  &--soon {
-    @include level-colors(rgba(52, 152, 219, 0.16), #3498db, rgba(52, 152, 219, 0.45));
-  }
-  &--near {
-    @include level-colors(rgba(243, 156, 18, 0.16), #f39c12, rgba(243, 156, 18, 0.45));
-  }
-  &--urgent {
-    @include level-colors(rgba(231, 76, 60, 0.18), #e74c3c, rgba(231, 76, 60, 0.5));
-    animation: urgent-pulse 1.6s ease-in-out infinite;
-  }
-}
-
-@keyframes urgent-pulse {
-  0%, 100% { box-shadow: $shadow-md, 0 0 0 0 rgba(231, 76, 60, 0.4); }
-  50% { box-shadow: $shadow-md, 0 0 0 6px rgba(231, 76, 60, 0); }
+  @include interview-countdown-states;
 }
 
 // 响应式：仅 tablet，无 mobile
 @include tablet {
   .upcoming-banner {
     &--corner {
-      bottom: $spacing-md;
       max-width: 220px;
 
       &.upcoming-banner--bottom-left {
-        left: $spacing-md;
+        width: min(200px, calc(100vw - #{$spacing-md}));
       }
       &.upcoming-banner--bottom-right {
         right: $spacing-md;
+        bottom: $spacing-md;
       }
     }
 

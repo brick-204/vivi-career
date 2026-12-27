@@ -6,7 +6,11 @@
     <!-- 主体区域 -->
     <div id="main-content" class="dashboard__body">
       <!-- 侧边栏 -->
-      <SidebarNav v-model:active-tab="activeTab" class="dashboard__sidebar" />
+      <SidebarNav v-model:active-tab="activeTab" class="dashboard__sidebar">
+        <template #footer-banner>
+          <UpcomingInterviewBanner v-if="storesReady && bannerPosition === 'bottom-left'" />
+        </template>
+      </SidebarNav>
 
       <!-- 内容区 -->
       <div class="dashboard__content">
@@ -25,10 +29,7 @@
     <!-- 同步遮罩 -->
     <SyncOverlay />
 
-    <!-- 最近待面横幅：bottom-left / bottom-right 位置时 fixed 悬浮 -->
-    <UpcomingInterviewBanner
-      v-if="storesReady && (bannerPosition === 'bottom-left' || bannerPosition === 'bottom-right')"
-    />
+    <UpcomingInterviewBanner v-if="storesReady && bannerPosition === 'bottom-right'" />
   </div>
 </template>
 

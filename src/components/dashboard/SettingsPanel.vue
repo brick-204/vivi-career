@@ -294,7 +294,7 @@
         面试提示
       </h3>
       <p class="settings-section__desc">
-        当有进行中的面试且下一面在 3 天内时，在指定位置显示倒计时提醒。临场（≤24 小时）会变红脉冲提示。
+        当有进行中的面试且下一面在 72 小时内时，在指定位置显示倒计时提醒。剩余 24–72 小时显示橙色，不足 24 小时显示红色并脉冲提示。
       </p>
       <div class="settings-section__row">
         <span class="settings-section__label">开启面试提示</span>

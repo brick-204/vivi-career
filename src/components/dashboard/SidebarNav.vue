@@ -27,6 +27,7 @@
         </div>
       </div>
       <div class="sidebar-nav__footer">
+        <slot name="footer-banner" />
         <button
           v-for="item in footerItems"
           :key="item.tab"
@@ -277,6 +278,7 @@ const alertHint = computed(() => directoryAlert.value === 'unbound'
   .sidebar-nav {
     width: 64px;
     padding: $spacing-md $spacing-xs $spacing-sm;
+    overflow: visible;
 
     &__item {
       justify-content: center;

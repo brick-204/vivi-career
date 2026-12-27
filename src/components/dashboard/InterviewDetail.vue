@@ -1095,10 +1095,7 @@ $detail-body-color: color-mix(in srgb, #{$text-primary} 60%, #{$text-secondary})
   font-size: $font-size-xs;
   font-weight: 600;
 
-  &--pending { background: rgba(120, 120, 120, 0.15); color: #999; }
-  &--done { background: rgba(52, 152, 219, 0.15); color: #3498db; }
-  &--passed { background: rgba(39, 174, 96, 0.15); color: #27ae60; }
-  &--failed { background: rgba(231, 76, 60, 0.15); color: #e74c3c; }
+  @include interview-round-status-colors;
 }
 
 .round-detail__card-grid {

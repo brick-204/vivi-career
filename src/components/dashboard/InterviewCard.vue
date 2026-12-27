@@ -34,32 +34,40 @@
       <!-- 轮次摘要 -->
       <div class="interview-card__rounds">
         <Icon icon="mdi:format-list-numbered" :width="14" />
-        <span v-if="interview.rounds.length === 0">尚未安排轮次</span>
-        <span v-else>第 {{ interview.rounds.length }} 轮{{ lastRoundType ? ` · ${lastRoundType}` : '' }}</span>
+        <span v-if="!currentRound">尚未安排轮次</span>
+        <div v-else class="interview-card__round-details">
+          <span>第 {{ interview.rounds.length }} 轮 · {{ currentRound.roundType || '面试' }}</span>
+          <time v-if="currentScheduledText" :datetime="currentRound.scheduledAt ?? undefined">{{ currentScheduledText }}</time>
+          <span v-else>时间待定</span>
+          <span
+            class="interview-card__round-status"
+            :class="`interview-card__round-status--${currentRound.status}`"
+          >
+            {{ roundStatusLabels[currentRound.status] }}
+          </span>
+        </div>
       </div>
 
-      <!-- 下一面倒计时（仅面试中 + 有未来待面轮次） -->
-      <div v-if="nextRound" class="interview-card__countdown" :style="countdownBoxStyle">
-        <div class="interview-card__countdown-label" :style="{ color: countdownColors.label }">
+      <div
+        v-if="nextRound"
+        class="interview-card__countdown"
+        :class="`interview-card__countdown--${urgencyLevel}`"
+      >
+        <div class="interview-card__countdown-value" role="timer" aria-label="当前轮次倒计时">
           <Icon icon="mdi:timer-sand" :width="14" />
-          <span>下一面{{ nextRound.roundType ? ` · ${nextRound.roundType}` : '' }}</span>
-          <span v-if="nextScheduledText" class="interview-card__countdown-time">{{ nextScheduledText }}</span>
+          <span>{{ countdownText }}</span>
         </div>
-        <div class="interview-card__countdown-row">
-          <a
-            v-if="joinHref"
-            class="interview-card__join-btn"
-            :style="{ color: countdownColors.label, borderColor: countdownColors.label }"
-            :href="joinHref"
-            target="_blank"
-            rel="noopener noreferrer"
-            @click.stop
-          >
-            <Icon icon="mdi:video-outline" :width="14" />
-            <span>进入面试</span>
-          </a>
-          <div class="interview-card__countdown-value" :style="{ color: countdownColors.value }">{{ countdownText }}</div>
-        </div>
+        <a
+          v-if="joinHref"
+          class="interview-card__join-btn"
+          :href="joinHref"
+          target="_blank"
+          rel="noopener noreferrer"
+          @click.stop
+        >
+          <Icon icon="mdi:video-outline" :width="14" />
+          <span>进入面试</span>
+        </a>
       </div>
 
       <!-- 关联简历 -->
@@ -95,12 +103,11 @@
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import type { Interview, InterviewStatus } from '@/types/interview'
+import type { Interview, InterviewStatus, RoundStatus } from '@/types/interview'
 import { INTERVIEW_STATUS_LABEL } from '@/types/interview'
 import { useResumeStore } from '@/stores/resumeStore'
 import { useNextRoundCountdown } from '@/composables/useNextRoundCountdown'
 import { formatInterviewDate } from '@/utils/timestamp'
-import { extractMeetingUrl } from '@/utils/url'
 import { Icon } from '@iconify/vue'
 
 const props = defineProps<{
@@ -128,7 +135,14 @@ const STATUS_STYLE: Record<InterviewStatus, { bg: string; color: string }> = {
 const statusLabel = computed(() => INTERVIEW_STATUS_LABEL[props.interview.status])
 const statusStyle = computed(() => STATUS_STYLE[props.interview.status])
 
-const lastRoundType = computed(() => props.interview.rounds.at(-1)?.roundType)
+const roundStatusLabels: Record<RoundStatus, string> = {
+  pending: '待面',
+  done: '已面',
+  passed: '通过',
+  failed: '未通过',
+}
+const currentRound = computed(() => props.interview.rounds.at(-1))
+const currentScheduledText = computed(() => formatInterviewDate(currentRound.value?.scheduledAt, true))
 
 // 关联简历标题
 const resumeStore = useResumeStore()
@@ -149,31 +163,14 @@ const relativeTime = (iso: string): string => {
   return `${Math.floor(diff / 86_400_000)}天前`
 }
 
-// 下一面倒计时：复用 useNextRoundCountdown composable（与面试横幅共享逻辑）
-// urgencyLevel 三档色复用横幅同款：soon 蓝 / near 橙 / urgent 红（无脉冲，卡片不打扰）
-const { nextRound, countdownText, urgencyLevel } = useNextRoundCountdown(() => props.interview)
+const { nextRound, countdownText, urgencyLevel } = useNextRoundCountdown(() => props.interview, 'card')
 
-/** 下一面具体时刻：MM-DD 周X HH:MM（有 nextRound.scheduledAt 才有值） */
-const nextScheduledText = computed(() => formatInterviewDate(nextRound.value?.scheduledAt, true))
-
-/** 进入面试链接：从 meetingLink 文本提取首个 URL 并补全协议，提取不到则不显示按钮 */
-const joinHref = computed(() => extractMeetingUrl(nextRound.value?.meetingLink))
-
-const URGENCY_COLORS = {
-  soon:   { bg: 'rgba(52, 152, 219, 0.12)', border: 'rgba(52, 152, 219, 0.35)', label: '#3498db', value: '#2980b9' },
-  near:   { bg: 'rgba(243, 156, 18, 0.12)', border: 'rgba(243, 156, 18, 0.35)', label: '#f39c12', value: '#e67e22' },
-  urgent: { bg: 'rgba(231, 76, 60, 0.14)', border: 'rgba(231, 76, 60, 0.45)',  label: '#e74c3c', value: '#c0392b' },
-} as const
-
-// ponytail: 倒计时块背景/边框/文字色随紧迫度动态切；nextRound 为 null 时此块不渲染，故不处理 null
-const countdownColors = computed(() => {
-  const lvl = urgencyLevel.value
-  return lvl ? URGENCY_COLORS[lvl] : URGENCY_COLORS.near
+const joinHref = computed(() => {
+  const link = nextRound.value?.meetingLink?.trim()
+  if (!link) return ''
+  if (/^https?:\/\//i.test(link)) return link
+  return `https://${link.replace(/^\/\//, '')}`
 })
-const countdownBoxStyle = computed(() => ({
-  background: countdownColors.value.bg,
-  borderColor: countdownColors.value.border,
-}))
 </script>
 
 <style lang="scss" scoped>
@@ -300,41 +297,58 @@ const countdownBoxStyle = computed(() => ({
     color: $text-secondary;
   }
 
-  // 下一面倒计时：背景/边框/文字色由内联 style 按紧迫度切（soon 蓝/near 橙/urgent 红），此处仅布局
+  &__rounds {
+    align-items: baseline;
+
+    > svg {
+      flex-shrink: 0;
+      align-self: flex-start;
+      margin-top: 2px;
+    }
+  }
+
+  &__round-details {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px $spacing-sm;
+
+    time {
+      white-space: nowrap;
+    }
+  }
+
+  &__round-status {
+    padding: 0 $spacing-xs;
+    border-radius: $radius-sm;
+    font-weight: 600;
+    white-space: nowrap;
+
+    @include interview-round-status-colors;
+  }
+
   &__countdown {
     display: flex;
     flex-direction: column;
+    align-items: flex-start;
     gap: $spacing-xs;
     padding: $spacing-xs $spacing-sm;
-    border-radius: $radius-md;
     border: 1px solid transparent;
+    border-radius: $radius-md;
+
+    @include interview-countdown-states;
   }
 
-  &__countdown-label {
+  &__countdown-value {
     display: flex;
     align-items: center;
-    flex-wrap: wrap;
-    gap: 2px 4px;
-    min-width: 0;
-    font-size: $font-size-xs;
-    font-weight: 600;
+    gap: $spacing-xs;
+    font-size: $font-size-lg;
+    font-weight: 700;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
 
-  // 具体时刻：紧跟「下一面·轮次」之后，行内展示
-  &__countdown-time {
-    font-weight: 400;
-    opacity: 0.85;
-  }
-
-  // 第二行：进入面试按钮（左）+ 倒计时数字（右）
-  &__countdown-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: $spacing-sm;
-  }
-
-  // 进入面试：行内可点链接按钮，文字色/边框色继承紧迫度档色
   &__join-btn {
     display: inline-flex;
     align-items: center;
@@ -342,9 +356,10 @@ const countdownBoxStyle = computed(() => ({
     padding: 3px $spacing-sm;
     border-radius: $radius-sm;
     border: 1px solid currentColor;
-    background: transparent;
+    color: inherit;
     font-size: $font-size-xs;
     font-weight: 600;
+    white-space: nowrap;
     text-decoration: none;
     cursor: pointer;
     transition: opacity 0.15s ease;
@@ -352,14 +367,6 @@ const countdownBoxStyle = computed(() => ({
     &:hover {
       opacity: 0.7;
     }
-  }
-
-  &__countdown-value {
-    flex-shrink: 0;
-    font-size: $font-size-lg;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: 0.02em;
   }
 
   &__footer {
