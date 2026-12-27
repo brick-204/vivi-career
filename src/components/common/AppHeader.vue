@@ -2,15 +2,11 @@
   <header class="app-header">
     <!-- 左侧：Logo + 导航标签 -->
     <div class="app-header__left">
-      <router-link to="/" class="app-header__logo">
+      <router-link to="/dashboard" class="app-header__logo">
         <img src="/favicon.ico" alt="Vivi Resume" class="app-header__favicon" />
         <span class="app-header__logo-text">Vivi Resume</span>
       </router-link>
       <nav class="app-header__nav">
-        <router-link to="/" class="app-header__nav-tab" active-class="app-header__nav-tab--active">
-          <Icon icon="mdi:home-outline" :width="16" />
-          <span>首页</span>
-        </router-link>
         <router-link to="/dashboard" class="app-header__nav-tab" active-class="app-header__nav-tab--active">
           <Icon icon="mdi:view-dashboard-outline" :width="16" />
           <span>控制台</span>

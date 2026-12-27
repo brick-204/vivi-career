@@ -5,9 +5,7 @@ const router = createRouter({
   routes: [
     {
       path: '/',
-      name: 'home',
-      component: () => import('@/views/HomeView.vue'),
-      meta: { skeleton: 'home' }
+      redirect: { name: 'dashboard' }
     },
     {
       path: '/dashboard',

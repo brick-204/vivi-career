@@ -15,7 +15,6 @@
 
 <script setup lang="ts">
 import { computed, type Component } from 'vue'
-import HomeRouteSkeleton from '@/components/home/HomeRouteSkeleton.vue'
 import DashboardRouteSkeleton from '@/components/dashboard/DashboardRouteSkeleton.vue'
 import EditorSkeleton from '@/components/common/EditorSkeleton.vue'
 import TemplatesRouteSkeleton from '@/components/templates/TemplatesRouteSkeleton.vue'
@@ -27,13 +26,12 @@ const props = defineProps<{
 
 // ponytail: 静态映射表，无运行时分支
 const skeletonMap: Record<string, Component> = {
-  home: HomeRouteSkeleton,
   dashboard: DashboardRouteSkeleton,
   editor: EditorSkeleton,
   templates: TemplatesRouteSkeleton,
 }
 
-const skeletonComponent = computed(() => skeletonMap[props.name] ?? HomeRouteSkeleton)
+const skeletonComponent = computed(() => skeletonMap[props.name] ?? DashboardRouteSkeleton)
 </script>
 
 <style lang="scss" scoped>

@@ -84,7 +84,7 @@ const resumeStyleOverrides = computed(() => {
 })
 
 const goBack = async () => {
-  // 判断简历是否为空（从首页新建但未选择模板）
+  // 判断简历是否为空（新建后尚未选择模板）
   const resume = store.currentResume
   const isEmpty = !resume?.basicInfo.name &&
                   resume?.workExperience.length === 0 &&
@@ -93,7 +93,7 @@ const goBack = async () => {
                   resume?.skills.length === 0
 
   if (isEmpty) {
-    // 删除空简历，返回首页
+    // 删除空简历，返回控制台
     await store.deleteResume(resumeId.value)
     router.push('/dashboard')
   } else {

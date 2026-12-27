@@ -32,7 +32,7 @@
       </div>
       <div v-if="!isStreaming && !aiConfigStore.activeConfig" class="eval-actions__hint eval-actions__hint--warn">
         <Icon icon="mdi:alert-circle-outline" :width="14" />
-        请先在首页配置 AI 服务
+        请先在控制台的「AI 服务」中完成配置
       </div>
       <div v-if="isStreaming" class="eval-status">
         <NSpin :size="16" />
