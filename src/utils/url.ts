@@ -23,3 +23,25 @@ export function extractMeetingUrl(text: string | null | undefined): string {
   const bare = text.match(BARE_DOMAIN)
   return bare ? `https://${bare[0].replace(TRAILING_PUNCT, '')}` : ''
 }
+
+const MEETING_PLATFORMS = [
+  ['meeting.tencent.com', '腾讯会议'],
+  ['vc.feishu.cn', '飞书会议'],
+  ['vc.larksuite.com', 'Lark 会议'],
+  ['zoom.us', 'Zoom'],
+  ['meet.google.com', 'Google Meet'],
+  ['teams.microsoft.com', 'Microsoft Teams'],
+] as const
+
+export function getMeetingLinkLabel(href: string): string {
+  let hostname: string
+  try {
+    hostname = new URL(href).hostname
+  } catch {
+    return '前往面试'
+  }
+  const platform = MEETING_PLATFORMS.find(([domain]) =>
+    hostname === domain || hostname.endsWith(`.${domain}`),
+  )
+  return platform?.[1] ?? '前往面试'
+}

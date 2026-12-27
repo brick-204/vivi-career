@@ -165,7 +165,7 @@
                 group="interview-round-board"
                 :sort="false"
                 :animation="150"
-                filter=".round-board__actions"
+                filter=".round-board__actions, .round-board__join"
                 :prevent-on-filter="false"
                 ghost-class="round-board__card--ghost"
                 class="round-board__cards"
@@ -186,6 +186,16 @@
                         <span v-if="r.format">· {{ formatLabel(r.format) }}</span>
                       </span>
                     </button>
+                    <a
+                      v-if="r.meetingUrl"
+                      :href="r.meetingUrl"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="round-board__join"
+                    >
+                      <Icon icon="mdi:open-in-new" :width="14" aria-hidden="true" />
+                      前往面试
+                    </a>
                     <div class="round-board__actions">
                       <button type="button" class="round-board__action round-board__action--copy" title="复制此轮" aria-label="复制此轮" @click="duplicateRound(r.id)">
                         <Icon icon="mdi:content-copy" :width="16" />
@@ -256,11 +266,11 @@
                   @update:round="roundDraft = $event"
                 />
               </div>
-              <div v-else-if="activeRound && section.id === 'basic'" class="round-detail__fields">
+              <div v-else-if="activeRound && section.id === 'basic'" class="round-detail__basic">
                 <div class="round-detail__card-grid">
                   <div class="detail-field">
                     <span class="detail-field__label">面试时间</span>
-                    <span class="detail-field__value" :class="{ 'is-empty': !activeRound.scheduledAt }">{{ activeRound.scheduledAt ? formatDateTime(activeRound.scheduledAt) : '未安排' }}</span>
+                    <span class="detail-field__value round-detail__scheduled-at" :class="{ 'is-empty': !activeRound.scheduledAt }">{{ activeRound.scheduledAt ? formatDateTime(activeRound.scheduledAt) : '未安排' }}</span>
                   </div>
                   <div class="detail-field">
                     <span class="detail-field__label">形式</span>
@@ -273,15 +283,15 @@
                   <div class="detail-field">
                     <span class="detail-field__label">面试链接</span>
                     <a
-                      v-if="activeRound.meetingLink && extractMeetingUrl(activeRound.meetingLink)"
-                      :href="extractMeetingUrl(activeRound.meetingLink)"
+                      v-if="activeRoundMeetingUrl"
+                      :href="activeRoundMeetingUrl"
+                      :title="activeRoundMeetingUrl"
                       target="_blank"
                       rel="noopener noreferrer"
                       class="detail-field__link"
                     >
-                      <Icon icon="mdi:link-variant" :width="14" />
-                      <span class="detail-field__link-text">{{ activeRound.meetingLink }}</span>
-                      <Icon icon="mdi:open-in-new" :width="12" />
+                      <span class="detail-field__link-text">{{ getMeetingLinkLabel(activeRoundMeetingUrl) }}</span>
+                      <Icon icon="mdi:open-in-new" :width="12" aria-hidden="true" />
                     </a>
                     <span v-else-if="activeRound.meetingLink" class="detail-field__value">{{ activeRound.meetingLink }}</span>
                     <span v-else class="detail-field__value is-empty">未填写</span>
@@ -321,7 +331,7 @@ import draggable from 'vuedraggable'
 import { useInterviewStore } from '@/stores/interviewStore'
 import { useResumeStore } from '@/stores/resumeStore'
 import { dialog, message } from '@/plugins/naive-ui'
-import { extractMeetingUrl } from '@/utils/url'
+import { extractMeetingUrl, getMeetingLinkLabel } from '@/utils/url'
 import { Icon } from '@iconify/vue'
 import { NDrawer, NDrawerContent, NImage, NImageGroup } from 'naive-ui'
 import InterviewEditForm from './InterviewEditForm.vue'
@@ -407,7 +417,11 @@ const statusStyle = computed(() =>
 const interviewStore = useInterviewStore()
 const roundStatuses: RoundStatus[] = ['pending', 'done', 'passed', 'failed']
 const roundColumns = computed(() => {
-  const rounds = (props.interview?.rounds ?? []).map((round, index) => ({ ...round, number: index + 1 }))
+  const rounds = (props.interview?.rounds ?? []).map((round, index) => ({
+    ...round,
+    number: index + 1,
+    meetingUrl: extractMeetingUrl(round.meetingLink),
+  }))
   return roundStatuses.map(status => ({ status, rounds: rounds.filter(round => round.status === status) }))
 })
 
@@ -437,6 +451,7 @@ const roundSectionFields = {
 const roundNumber = ref<number | null>(1)
 const activeRoundIndex = computed(() => props.interview?.rounds.findIndex(round => round.id === activeRoundId.value) ?? -1)
 const activeRound = computed(() => props.interview?.rounds[activeRoundIndex.value])
+const activeRoundMeetingUrl = computed(() => extractMeetingUrl(activeRound.value?.meetingLink))
 const activeRoundQa = computed(() => activeRound.value ? getRoundQa(activeRound.value) : [])
 const maxRoundNumber = computed(() => (props.interview?.rounds.length ?? 0) + (activeRound.value ? 0 : 1))
 
@@ -814,10 +829,15 @@ $detail-body-color: color-mix(in srgb, #{$text-primary} 60%, #{$text-secondary})
       text-decoration: underline;
     }
 
-    // ponytail: 链接完整展示，长 URL 自动换行不省略
     &-text {
-      overflow-wrap: anywhere;
       min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    > svg {
+      flex-shrink: 0;
     }
   }
 
@@ -985,6 +1005,26 @@ $detail-body-color: color-mix(in srgb, #{$text-primary} 60%, #{$text-secondary})
   cursor: grab;
 }
 
+.round-board__join {
+  position: absolute;
+  left: $spacing-md;
+  bottom: $spacing-sm;
+  display: inline-flex;
+  align-items: center;
+  gap: $spacing-xs;
+  height: var(--round-action-size);
+  padding: 0 $spacing-xs;
+  border: 1px solid currentColor;
+  border-radius: $radius-sm;
+  color: $primary-color;
+  font-size: $font-size-xs;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+
+  &:hover { background: $bg-glass-hover; }
+}
+
 .round-board__actions {
   position: absolute;
   right: $spacing-sm;
@@ -1098,10 +1138,18 @@ $detail-body-color: color-mix(in srgb, #{$text-primary} 60%, #{$text-secondary})
   @include interview-round-status-colors;
 }
 
+.round-detail__basic {
+  container-type: inline-size;
+}
+
 .round-detail__card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  grid-template-columns: minmax(max-content, 1.5fr) repeat(3, minmax(0, 1fr));
   gap: $spacing-sm $spacing-lg;
+
+  @container (max-width: 480px) {
+    grid-template-columns: minmax(max-content, 1.5fr) minmax(0, 1fr);
+  }
 
   .detail-field__label {
     font-weight: 700;
@@ -1112,6 +1160,10 @@ $detail-body-color: color-mix(in srgb, #{$text-primary} 60%, #{$text-secondary})
     font-weight: 500;
     color: color-mix(in srgb, #{$text-primary} 35%, #{$text-secondary});
   }
+}
+
+.round-detail__scheduled-at {
+  white-space: nowrap;
 }
 
 .round-detail__text-block {

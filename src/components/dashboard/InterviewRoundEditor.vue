@@ -1,7 +1,7 @@
 <template>
   <div class="round-editor" :class="{ 'round-editor--qa': section === 'qa' }">
     <div v-if="section === 'basic'" class="round-editor__grid">
-      <div class="round-editor__field round-editor__field--round">
+      <div class="round-editor__field round-editor__field--full">
         <label>轮次</label>
         <div class="round-editor__round-row">
           <NInputNumber
@@ -87,7 +87,7 @@
         />
       </div>
 
-      <div class="round-editor__field">
+      <div class="round-editor__field round-editor__field--full">
         <label>面试链接</label>
         <n-input
           :value="round.meetingLink"
@@ -264,7 +264,7 @@ function onSharpClick() {
     flex-direction: column;
     gap: 8px;
 
-    &--round {
+    &--full {
       grid-column: 1 / -1;
     }
 
