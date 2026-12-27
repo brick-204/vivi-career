@@ -142,7 +142,7 @@ const { mode, resolvedTheme, setMode } = useTheme()
 const { soundEnabled, toggleSound } = useEasterEggSound()
 
 // ponytail: 稳定常量直接内联，无需 config 层
-const githubUrl = 'https://github.com/brick-204/vivi-resume'
+const githubUrl = 'https://github.com/brick-204/vivi-career'
 
 // 关闭挽留提示：浏览器拦截离开 = 后台仍在落盘，强行关闭可能丢数据
 const noticeText = '亲爱的用户，关闭或刷新页面时若系统弹窗挽留你，请一定要留下哦——后台正在为你保存数据，强行离开可能会丢失刚刚的修改～'

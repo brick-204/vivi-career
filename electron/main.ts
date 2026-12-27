@@ -596,7 +596,7 @@ app.whenReady().then(async () => {
  * 会快速耗尽额度。缓存最近一次结果 1 小时，窗口内重复调用直接返回缓存；进行中的请求
  * 复用同一 Promise，挡住并发（静默检测与立刻点检查同时触发的场景）。重启应用清空缓存。
  */
-const REPO = 'brick-204/vivi-resume'
+const REPO = 'brick-204/vivi-career'
 const UPDATE_CACHE_TTL = 60 * 60 * 1000 // 1 小时，对齐 GitHub 限流窗口
 const UPDATE_FAIL_TTL = 5 * 60 * 1000 // 失败短期缓存 5 分钟，避免 abuse detection 期间反复打
 let updateCache: { result: Awaited<ReturnType<typeof checkUpdate>>; ts: number } | null = null
