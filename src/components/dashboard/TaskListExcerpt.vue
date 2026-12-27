@@ -37,7 +37,6 @@ const rendered = computed(() => {
       if (items.length > props.maxItems) {
         items.slice(props.maxItems).forEach(li => li.remove())
       }
-      // ponytail: 任务清单容器禁止 line-clamp，让 ul 自适应高度
       return sanitizeHtml(clone.outerHTML)
     }
   }
@@ -57,11 +56,25 @@ const rendered = computed(() => {
 </script>
 
 <style lang="scss" scoped>
-// ponytail: 复制 RichTextEditor.vue:916-946 的 taskList 规则集——TaskListExcerpt 是唯一消费者，不抽公共 scss
 .task-list-excerpt {
-  font-size: $font-size-xs;
+  --paper-line-height: 24px;
+  font-size: $font-size-sm;
   color: $text-secondary;
-  line-height: 1.5;
+  line-height: var(--paper-line-height);
+  block-size: min(100%, calc(var(--paper-line-height) * 3));
+  block-size: round(down, 100%, var(--paper-line-height));
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  background-image: linear-gradient(
+    to bottom,
+    transparent calc(100% - 1px),
+    color-mix(in srgb, #a77938 13%, transparent) 0
+  );
+  background-size: 100% var(--paper-line-height);
+
+  :deep(.task-list-excerpt__text) {
+    white-space: pre-line;
+  }
 
   :deep(ul[data-type="taskList"]) {
     list-style: none;
@@ -73,13 +86,18 @@ const rendered = computed(() => {
     display: flex;
     align-items: flex-start;
     gap: 0.4em;
-    margin-bottom: 0.25em;
   }
 
   :deep(ul[data-type="taskList"] li > label) {
+    display: flex;
+    align-items: center;
     flex-shrink: 0;
     user-select: none;
-    margin-top: 0.25em;
+    height: var(--paper-line-height);
+  }
+
+  :deep(ul[data-type="taskList"] li p) {
+    margin: 0;
   }
 
   :deep(ul[data-type="taskList"] li > label input[type="checkbox"]) {
@@ -94,7 +112,7 @@ const rendered = computed(() => {
     text-decoration: line-through;
   }
 
-  :deep(&__placeholder) {
+  :deep(.task-list-excerpt__placeholder) {
     color: $text-light;
   }
 }

@@ -124,6 +124,23 @@
         </button>
       </div>
 
+      <div
+        v-if="!currentNotebookId && totalActiveCount > 0"
+        class="journal-panel__filters"
+        role="group"
+        aria-label="按类别筛选"
+      >
+        <button
+          v-for="option in typeOptions"
+          :key="option.value"
+          type="button"
+          :aria-pressed="typeFilter === option.value"
+          @click="typeFilter = option.value"
+        >
+          {{ option.label }}
+        </button>
+      </div>
+
       <!-- 空状态 -->
       <div v-if="totalActiveCount === 0" class="journal-panel__empty">
         <div class="empty__icon">
@@ -142,10 +159,11 @@
         <p class="empty__hint">{{ currentNotebookId ? '新建一条笔记记录求职心得吧' : '新建记事本分类整理，或直接新建笔记记录求职心得' }}</p>
       </div>
 
-      <!-- 搜索无结果 -->
+      <!-- 筛选无结果 -->
       <div v-else-if="displayEntries.length === 0" class="journal-panel__no-results">
         <Icon icon="mdi:magnify-close" :width="40" />
-        <p>未找到匹配「{{ searchQuery }}」的笔记</p>
+        <p v-if="searchQuery.trim()">未找到匹配「{{ searchQuery.trim() }}」的内容</p>
+        <p v-else>{{ typeFilter === 'notebook' ? '还没有记事本' : '还没有独立笔记' }}</p>
       </div>
 
       <!-- 卡片网格（笔记可拖拽收入笔记本，不可排序） -->
@@ -164,91 +182,85 @@
         <template #item="{ element }">
           <div
             class="journal-card"
-            :class="{ 'journal-card--notebook': element.type === 'notebook' }"
+            :class="element.type === 'notebook' ? 'journal-card--notebook' : 'journal-card--note'"
             :data-id="element.id"
             :data-type="element.type"
           >
             <!-- 拖拽手柄（仅笔记：拖到笔记本上收入该笔记本） -->
-            <div v-if="element.type === 'note'" class="journal-card__drag-handle" title="拖到笔记本上收入">
+            <div v-if="element.type === 'note' && !currentNotebookId && typeFilter === 'all'" class="journal-card__drag-handle" title="拖到笔记本上收入">
               <Icon icon="mdi:drag-vertical" :width="16" />
             </div>
 
-            <!-- 记事本卡片 -->
-            <template v-if="element.type === 'notebook'">
-              <div class="journal-card__cover" @click="enterNotebook(element.id)">
-                <div class="journal-card__cover-header">
-                  <span class="journal-card__kind journal-card__kind--notebook">
-                    <Icon icon="mdi:folder-outline" :width="16" />
-                    记事本
+            <div class="journal-card__body" @click="element.type === 'notebook' ? enterNotebook(element.id) : enterEdit(element.id)">
+              <div class="journal-card__heading">
+                <span v-if="element.type === 'notebook'" class="journal-card__folder-icon" role="img" aria-label="记事本">
+                  <Icon icon="mdi:folder-outline" :width="22" aria-hidden="true" />
+                </span>
+                <Icon v-else class="journal-card__type-icon" icon="mdi:note-text-outline" :width="18" aria-label="笔记" role="img" />
+                <div class="journal-card__label">
+                  <h3 class="journal-card__title">{{ element.title }}</h3>
+                  <span v-if="element.type === 'notebook'" class="journal-card__notebook-count">
+                    {{ journalStore.notebookCount(element.id) }} 篇笔记
                   </span>
-                  <p class="journal-card__meta">{{ formatDate(element.updatedAt) }}</p>
                 </div>
-                <div class="journal-card__cover-content">
-                  <h3 class="journal-card__title journal-card__title--notebook">
-                    {{ element.title }}
-                    <button
-                      class="journal-card__rename-btn"
-                      title="重命名"
-                      @click.stop="openRename(element)"
-                    >
-                      <Icon icon="mdi:pencil-outline" :width="14" />
-                    </button>
-                  </h3>
-                  <div class="journal-card__stat">
-                    <span class="journal-card__stat-number">{{ formatNotebookCount(journalStore.notebookCount(element.id)) }}</span>
-                    <span class="journal-card__stat-label">篇笔记</span>
-                  </div>
+                <div class="journal-card__meta">
+                  <Icon v-if="element.pinned" class="journal-card__pin" icon="mdi:pin" :width="14" aria-label="已置顶" role="img" />
+                  <span>{{ formatDate(element.updatedAt) }}</span>
                 </div>
               </div>
-            </template>
-
-            <!-- 笔记卡片 -->
-            <template v-else>
-              <div class="journal-card__note-body" @click="enterEdit(element.id)">
-                <div class="journal-card__note-header">
-                  <span class="journal-card__kind">
-                    <Icon icon="mdi:note-text-outline" :width="14" />
-                    笔记
-                  </span>
-                  <p class="journal-card__meta">{{ formatDate(element.updatedAt) }}</p>
-                </div>
-                <h3 class="journal-card__title">
-                  {{ element.title }}
-                  <button
-                    class="journal-card__rename-btn"
-                    title="重命名"
-                    @click.stop="openRename(element)"
-                  >
-                    <Icon icon="mdi:pencil-outline" :width="14" />
-                  </button>
-                </h3>
-                <TaskListExcerpt class="journal-card__excerpt" :html="element.content" />
-                <div v-if="element.interviewIds.length || element.resumeIds.length" class="journal-card__tags">
-                  <span v-if="element.interviewIds.length" class="journal-card__tag journal-card__tag--interview">
-                    <Icon icon="mdi:briefcase-outline" :width="12" />
-                    {{ element.interviewIds.length }}
-                  </span>
-                  <span v-if="element.resumeIds.length" class="journal-card__tag journal-card__tag--resume">
-                    <Icon icon="mdi:file-document-outline" :width="12" />
-                    {{ element.resumeIds.length }}
-                  </span>
-                </div>
-                <!-- 移出按钮：仅笔记本内部显示，移到根级 -->
-                <button
-                  v-if="currentNotebookId"
-                  class="journal-card__moveout"
-                  title="移出记事本"
-                  @click.stop="onMoveOut(element)"
-                >
-                  <Icon icon="mdi:folder-remove-outline" :width="16" />
-                  移出
-                </button>
+              <div v-if="element.type === 'note'" class="journal-card__excerpt">
+                <TaskListExcerpt :html="element.content" />
               </div>
-            </template>
+              <template v-else>
+                <ul v-if="journalStore.notebookCount(element.id)" class="journal-card__notebook-preview" aria-label="最近更新的笔记">
+                  <li v-for="note in journalStore.notesByParent(element.id).slice(0, 4)" :key="note.id">
+                    <Icon icon="mdi:note-text-outline" :width="14" aria-hidden="true" />
+                    <span>{{ note.title || '无标题' }}</span>
+                  </li>
+                </ul>
+                <p v-else class="journal-card__notebook-preview journal-card__notebook-empty">还没有笔记</p>
+              </template>
+            </div>
 
-            <!-- 卡片操作菜单 -->
+            <div
+              v-if="element.interviewIds.length || element.resumeIds.length"
+              class="journal-card__tags"
+              @click="enterEdit(element.id)"
+            >
+              <span v-if="element.interviewIds.length" class="journal-card__tag journal-card__tag--interview">
+                <Icon icon="mdi:briefcase-outline" :width="12" />
+                {{ element.interviewIds.length }}
+              </span>
+              <span v-if="element.resumeIds.length" class="journal-card__tag journal-card__tag--resume">
+                <Icon icon="mdi:file-document-outline" :width="12" />
+                {{ element.resumeIds.length }}
+              </span>
+            </div>
             <div class="journal-card__menu">
-              <button class="journal-card__menu-btn" title="删除" @click.stop="onDelete(element)">
+              <button type="button" class="journal-card__menu-btn" title="重命名" aria-label="重命名" @click.stop="openRename(element)">
+                <Icon icon="mdi:pencil-outline" :width="16" />
+              </button>
+              <button
+                v-if="currentNotebookId"
+                type="button"
+                class="journal-card__menu-btn"
+                title="移出记事本"
+                aria-label="移出记事本"
+                @click.stop="onMoveOut(element)"
+              >
+                <Icon icon="mdi:folder-remove-outline" :width="16" />
+              </button>
+              <button
+                type="button"
+                class="journal-card__menu-btn"
+                :class="{ 'journal-card__menu-btn--pinned': element.pinned }"
+                :title="element.pinned ? '取消置顶' : '置顶'"
+                :aria-label="element.pinned ? '取消置顶' : '置顶'"
+                @click.stop="journalStore.togglePinned(element.id)"
+              >
+                <Icon :icon="element.pinned ? 'mdi:pin' : 'mdi:pin-outline'" :width="16" />
+              </button>
+              <button type="button" class="journal-card__menu-btn journal-card__menu-btn--delete" title="删除" aria-label="删除" @click.stop="onDelete(element)">
                 <Icon icon="mdi:trash-can-outline" :width="16" />
               </button>
             </div>
@@ -375,6 +387,12 @@ const editingId = ref<string | null>(null)
 const editingTitle = ref('')
 
 const searchQuery = ref('')
+const typeOptions = [
+  { label: '全部', value: 'all' },
+  { label: '记事本', value: 'notebook' },
+  { label: '笔记', value: 'note' },
+] as const
+const typeFilter = ref<(typeof typeOptions)[number]['value']>('all')
 const sortKey = ref<'updatedAt' | 'createdAt' | 'title'>('updatedAt')
 const sortOrder = ref<'asc' | 'desc'>('desc')
 
@@ -423,11 +441,12 @@ const baseEntries = computed<JournalEntry[]>(() => {
   ]
 })
 
-/** 搜索过滤后的条目 */
+/** 当前目录内按类别和关键词筛选 */
 const filteredEntries = computed<JournalEntry[]>(() => {
   const q = searchQuery.value.trim().toLowerCase()
-  if (!q) return baseEntries.value
   return baseEntries.value.filter(e => {
+    if (!currentNotebookId.value && typeFilter.value !== 'all' && e.type !== typeFilter.value) return false
+    if (!q) return true
     if (e.title.toLowerCase().includes(q)) return true
     if (e.type === 'note') {
       const text = extractPlainText(e.content).toLowerCase()
@@ -441,6 +460,9 @@ const filteredEntries = computed<JournalEntry[]>(() => {
 const displayEntries = computed<JournalEntry[]>(() => {
   const list = [...filteredEntries.value]
   list.sort((a, b) => {
+    const pinOrder = Number(Boolean(b.pinned)) - Number(Boolean(a.pinned))
+    if (pinOrder) return pinOrder
+
     let cmp = 0
     if (sortKey.value === 'title') {
       cmp = (a.title || '').localeCompare(b.title || '', 'zh-CN')
@@ -505,8 +527,6 @@ const formatDate = (iso: string): string => {
   return `${d.getMonth() + 1}月${d.getDate()}日`
 }
 
-const formatNotebookCount = (count: number): string => count.toString().padStart(2, '0')
-
 /** 笔记编辑页：标题 blur / Enter 时提交；空标题兜底由 exitEdit 处理 */
 const commitEditTitle = () => {
   if (!editingEntry.value) return
@@ -548,12 +568,14 @@ const goCreateStep = (step: 'choose' | 'notebook') => {
 const confirmCreateNotebook = () => {
   const name = createNotebookName.value.trim() || '新记事本'
   journalStore.createNotebook(name)
+  if (typeFilter.value === 'note') typeFilter.value = 'all'
   closeCreateModal()
 }
 
 /** 新建笔记：归属当前所在记事本（笔记本内新建）或根级（全局新建），直接进入编辑 */
 const confirmCreateNote = () => {
   const id = journalStore.createNote(currentNotebookId.value)
+  if (!currentNotebookId.value && typeFilter.value === 'notebook') typeFilter.value = 'all'
   closeCreateModal()
   enterEdit(id)
 }
@@ -858,13 +880,39 @@ const confirmMove = () => {
     width: 140px;
   }
 
+  &__filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-xs;
+    margin-bottom: $spacing-md;
+
+    button {
+      padding: 6px 12px;
+      border: 0;
+      border-radius: $radius-sm;
+      background: transparent;
+      color: $text-secondary;
+      font: inherit;
+      cursor: pointer;
+
+      &:hover,
+      &[aria-pressed='true'] {
+        background: rgba($primary-color, 0.1);
+        color: $primary-color;
+      }
+
+      &[aria-pressed='true'] {
+        font-weight: 600;
+      }
+    }
+  }
+
   &__grid {
     flex: 1;
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
     gap: $spacing-lg;
     align-content: start;
-    align-items: start; // 笔记顶对齐、保留各自内容高度，不被同行最高的笔记撑高（内容长短不一）
     overflow-y: auto;
     @include scrollbar;
     padding-bottom: $spacing-xl;
@@ -897,17 +945,18 @@ const confirmMove = () => {
   }
 }
 
-// 编辑部档案卡片：完整描边 + 克制阴影；记事本用蓝色索引栏强化目录语义
 .journal-card {
+  --journal-card-surface: var(--bg-primary);
+  box-sizing: border-box;
   position: relative;
   display: flex;
   flex-direction: column;
   border-radius: $radius-lg;
-  background: var(--bg-primary);
+  background: var(--journal-card-surface);
   border: 1px solid var(--border-bold);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
   overflow: hidden;
-  min-height: 196px;
+  height: 168px;
   transition: border-color $transition-fast, box-shadow $transition-fast, transform $transition-fast;
   cursor: pointer;
 
@@ -920,9 +969,8 @@ const confirmMove = () => {
     transform: scale(0.98);
   }
 
-  &--notebook {
-    background: var(--bg-primary);
-    border-color: rgba($primary-color, 0.5);
+  &--note {
+    --journal-card-surface: color-mix(in srgb, var(--bg-primary) 84%, #ffdfa0);
   }
 
   &--ghost {
@@ -957,114 +1005,45 @@ const confirmMove = () => {
     opacity: 0.5;
   }
 
-  // 记事本封面：档案索引式信息层级，使用主题表面色而非装饰渐变
-  &__cover {
-    min-height: 196px;
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    position: relative;
-    background: var(--bg-primary);
-  }
-
-  &__cover-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: $spacing-sm;
-    min-height: 48px;
-    padding: $spacing-sm 56px $spacing-sm $spacing-lg;
-    background: $primary-color;
-
-    .journal-card__meta {
-      color: rgba(255, 255, 255, 0.82);
-    }
-  }
-
-  &__cover-content {
+  &__body {
+    padding: $spacing-lg $spacing-lg $spacing-sm;
     flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: $spacing-md;
-    padding: $spacing-md $spacing-lg $spacing-lg;
-  }
-
-  &__kind {
-    display: inline-flex;
-    align-items: center;
-    gap: $spacing-xs;
-    color: $text-secondary;
-    font-size: $font-size-xs;
-    font-weight: 600;
-    line-height: 1.3;
-
-    &--notebook {
-      color: #fff;
-    }
-  }
-
-  &__stat {
-    margin-top: auto;
-    display: flex;
-    align-items: flex-end;
-    gap: $spacing-sm;
-  }
-
-  &__stat-number {
-    color: $primary-color;
-    font-size: $font-size-2xl;
-    font-weight: 300;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.04em;
-    line-height: 0.9;
-  }
-
-  &__stat-label {
-    padding-bottom: 2px;
-    color: $text-secondary;
-    font-size: $font-size-xs;
-    font-weight: 400;
-    line-height: 1.3;
-  }
-
-  &__note-body {
-    min-height: 196px;
-    padding: $spacing-lg;
-    flex: 1;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     gap: $spacing-sm;
   }
 
-  &__note-header {
+  &__heading {
     display: flex;
+    flex: none;
     align-items: center;
-    justify-content: space-between;
     gap: $spacing-sm;
   }
 
-  // 移出按钮：钉在笔记卡片右下角，仅笔记本内部显示
-  &__moveout {
-    position: absolute;
-    bottom: $spacing-sm;
-    right: $spacing-sm;
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    padding: 2px 6px;
-    border: none;
+  &__type-icon {
+    flex: none;
+    color: $text-secondary;
+  }
+
+  &__folder-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 42px;
+    height: 42px;
     border-radius: $radius-sm;
-    background: transparent;
-    color: $text-light;
-    font-size: 11px;
-    cursor: pointer;
-    transition: all $transition-base;
-    z-index: 2;
+    background: rgba($primary-color, 0.1);
+    color: $primary-color;
+  }
 
-    &:hover {
-      color: $primary-color;
-      background: rgba($primary-color, 0.1);
-    }
+  &__pin {
+    color: $primary-color;
+  }
+
+  &__label {
+    flex: 1;
+    min-width: 0;
   }
 
   &__title {
@@ -1074,60 +1053,67 @@ const confirmMove = () => {
     letter-spacing: -0.02em;
     color: $text-primary;
     margin: 0;
-    display: flex;
-    align-items: center;
-    gap: 4px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-
-    &--notebook {
-      font-size: $font-size-lg;
-      line-height: 1.19;
-      letter-spacing: -0.028em;
-    }
-  }
-
-  // ponytail: hover 才显形的铅笔按钮——与 .journal-card__menu 同款机制，opacity 默认 0
-  &__rename-btn {
-    flex-shrink: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 20px;
-    height: 20px;
-    padding: 0;
-    border: none;
-    border-radius: $radius-sm;
-    background: transparent;
-    color: $text-light;
-    cursor: pointer;
-    opacity: 0;
-    transition: opacity 0.15s ease, color 0.15s ease, background 0.15s ease;
-
-    &:hover {
-      color: $primary-color;
-      background: rgba($primary-color, 0.1);
-    }
-  }
-
-  &:hover &__rename-btn {
-    opacity: 1;
   }
 
   &__excerpt {
-    font-size: $font-size-sm;
+    flex: 1;
+    min-height: 0;
+    margin: 0 0 0 calc(18px + #{$spacing-sm});
+  }
+
+  &__notebook-count {
+    display: block;
+    margin-top: 3px;
     color: $text-secondary;
-    line-height: 1.43;
+    font-size: $font-size-xs;
+    line-height: 1.3;
+  }
+
+  &--notebook &__meta {
+    align-self: flex-start;
+  }
+
+  &__notebook-preview {
     margin: 0;
-    // ponytail: TaskListExcerpt 接管渲染，自带高度——原 -webkit-line-clamp 在 3 li 时截断、勾选态粘连去掉
-    min-height: 40px;
+    padding: 2px 0 0;
+    border-top: 1px solid var(--border-color);
+    list-style: none;
+    color: $text-secondary;
+    font-size: $font-size-xs;
+    line-height: 20px;
+
+    li {
+      display: flex;
+      align-items: center;
+      gap: $spacing-sm;
+    }
+
+    svg {
+      flex: none;
+      color: $text-light;
+    }
+
+    span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  &__notebook-empty {
+    color: $text-light;
   }
 
   &__tags {
     display: flex;
+    flex: none;
     gap: $spacing-xs;
-    margin-top: auto;
+    flex-wrap: wrap;
+    padding: 0 $spacing-lg $spacing-sm;
   }
 
   &__tag {
@@ -1150,6 +1136,11 @@ const confirmMove = () => {
   }
 
   &__meta {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: $spacing-xs;
+    white-space: nowrap;
     font-size: $font-size-xs;
     line-height: 1.3;
     color: $text-light;
@@ -1158,22 +1149,26 @@ const confirmMove = () => {
 
   &__menu {
     position: absolute;
-    top: $spacing-sm;
-    right: $spacing-sm;
+    inset-inline-end: $spacing-sm;
+    bottom: $spacing-sm;
     display: flex;
-    gap: 2px;
-    opacity: 0;
-    transform: translateY(-4px);
-    transition: all 0.2s ease;
-    z-index: 2;
+    gap: $spacing-xs;
+    border-radius: $radius-sm;
+    background: var(--journal-card-surface);
+
+    @media (hover: hover) {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+
+      .journal-card:hover &,
+      .journal-card:focus-within & {
+        opacity: 1;
+        pointer-events: auto;
+      }
+    }
   }
 
-  &:hover &__menu {
-    opacity: 1;
-    transform: translateY(0);
-  }
-
-  // 操作按钮保持中性，避免错误色抢走卡片内容的视觉焦点
   &__menu-btn {
     display: flex;
     align-items: center;
@@ -1195,15 +1190,25 @@ const confirmMove = () => {
     &:active {
       transform: scale(0.95);
     }
-  }
 
-  &--notebook &__menu-btn {
-    background: rgba(255, 255, 255, 0.2);
-    color: #fff;
+    &--pinned {
+      background: rgba($primary-color, 0.12);
+      color: $primary-color;
 
-    &:hover {
-      background: rgba(255, 255, 255, 0.3);
-      color: #fff;
+      &:hover {
+        background: rgba($primary-color, 0.2);
+        color: $primary-color;
+      }
+    }
+
+    &--delete {
+      background: rgba($error-color, 0.12);
+      color: $error-color;
+
+      &:hover {
+        background: rgba($error-color, 0.2);
+        color: $error-color;
+      }
     }
   }
 }

@@ -184,6 +184,13 @@ export const useJournalStore = defineStore('journal', () => {
     persistEntry(next)
   }
 
+  const togglePinned = (id: string) => {
+    const entry = entries.value.find(e => e.id === id)
+    if (!entry) return
+    const next = commitEntry({ ...entry, pinned: !entry.pinned })
+    persistEntry(next)
+  }
+
   /** 移动笔记到另一记事本或根级（改 parentId + updatedAt + commit + persist；同 parentId 跳过） */
   const moveNote = (noteId: string, targetParentId: string | null) => {
     const note = entries.value.find(e => e.id === noteId)
@@ -356,6 +363,7 @@ export const useJournalStore = defineStore('journal', () => {
     createNotebook,
     createNote,
     updateEntry,
+    togglePinned,
     deleteEntry,
     moveNote,
     trashEntry,

@@ -19,6 +19,7 @@ export interface JournalEntry {
   content: string                // note 的富文本 HTML；notebook 为空字符串
   interviewIds: string[]         // 关联的面试（note 专用，notebook 为空数组）
   resumeIds: string[]            // 关联的简历（note 专用，notebook 为空数组）
+  pinned?: boolean
   // 软删除标记：移入回收站时写入，恢复时置 undefined（与 Interview.deletedAt 同名同义）
   deletedAt?: string
   createdAt: string              // ISO
